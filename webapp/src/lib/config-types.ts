@@ -194,6 +194,8 @@ export type SiteConfig = {
   games?: import("./game-types").GameCampaign[];
   /** นัดอาบน้ำขอการ์ดเข้าพักอะไรบ้าง (สมุดวัคซีน/กฎ/บัตร) ดู src/lib/intake-rules.ts */
   intakeRules?: import("./intake-rules").IntakeRules;
+  /** AI ตอบแชท LINE ลูกค้า (ChatGPT) — ดู src/lib/ai-chat.ts */
+  aiChat?: import("./ai-chat-defaults").AiChatConfig;
   crm: CrmConfig;
   messages: MessagesConfig;
   automation: AutomationConfig;
