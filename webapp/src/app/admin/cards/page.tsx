@@ -118,7 +118,7 @@ const CARDS: CardMeta[] = [
       { key: "programLabel", label: "ป้าย: โปรแกรมอาบน้ำ", placeholder: "โปรแกรมอาบน้ำ" },
       { key: "locationLabel", label: "ป้าย: สถานที่", placeholder: "สถานที่" },
       { key: "notesLabel", label: "ป้าย: หมายเหตุ", placeholder: "หมายเหตุ" },
-      { key: "groomServicePrefix", label: "ป้าย: ชื่อบริการ (อาบน้ำ)", placeholder: "อาบน้ำ & กรูมมิ่ง" },
+      { key: "groomServicePrefix", label: "ป้าย: ชื่อบริการ (อาบน้ำ)", placeholder: "อาบน้ำแมว" },
       { key: "roomServicePrefix", label: "ป้าย: ชื่อบริการ (ห้องพัก)", placeholder: "ห้องพัก" },
       { key: "mapButton", label: "ปุ่ม: ดูแผนที่", placeholder: "🗺️ ดูแผนที่ / เส้นทาง" },
     ],
@@ -988,7 +988,7 @@ function Preview({
           </div>
           <div className="space-y-2 px-4 py-3 text-[11px] text-[#4E3E32]">
             <p className={`${titleCls} font-extrabold`} style={{ color: c("accentColor", "#5C4033") }}>
-              {isRoomPreview ? "ห้องพัก · Soju" : "อาบน้ำ & กรูมมิ่ง · Soju"}
+              {isRoomPreview ? "ห้องพัก · Soju" : "อาบน้ำแมว · Soju"}
             </p>
             <p className="text-[10px] text-[#A2907E]">แจ้งกำหนดการนัด 🗓️ คุณตาล</p>
             {isRoomPreview ? (
