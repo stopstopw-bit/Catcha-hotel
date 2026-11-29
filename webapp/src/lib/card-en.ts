@@ -25,7 +25,8 @@ const ENTRIES: [string, string][] = [
   ["เรา", "us"],
   ["ห้องพัก", "Room"],
   ["อาบน้ำ", "Bath"],
-  ["อาบน้ำ & กรูมมิ่ง", "Bath & grooming"],
+  ["อาบน้ำแมว", "Cat bath"],
+  ["อาบน้ำ & กรูมมิ่ง", "Cat bath"],
   ["ห้อง {0}", "Room {0}"],
   [" · ห้อง {0}", " · Room {0}"],
   ["เวลา {0}", "Time {0}"],
@@ -348,7 +349,7 @@ const ENTRIES: [string, string][] = [
   ["ส่วนลดสมาชิก", "Member discount"], ["โปรเดือนนี้", "This month's promotion"],
   ["{0} (ใช้ไปบิลนี้ {1})", "{0} (used on this bill: {1})"],
   // บริการ
-  ["อาบน้ำ & กรูมมิ่ง", "Bath & grooming"], ["อาบน้ำ", "Bath"], ["ตัดเล็บ", "Nail trim"], ["ตัดขน", "Haircut"], ["อาบน้ำ + ตัดขน", "Bath + haircut"],
+  ["อาบน้ำ & กรูมมิ่ง", "Cat bath"], ["อาบน้ำแมว", "Cat bath"], ["อาบน้ำ", "Bath"], ["ตัดเล็บ", "Nail trim"], ["ตัดขน", "Haircut"], ["อาบน้ำ + ตัดขน", "Bath + haircut"],
   ["เช็ดหู", "Ear cleaning"], ["รับส่ง", "Pick-up & drop-off"], ["ค่ารับส่ง", "Transport fee"],
   ["ค่าห้อง", "Room"], ["แมวเพิ่ม", "Extra cat"], ["ค่าแมวเพิ่ม", "Extra cat fee"],
   ["{0} — น้อง{cat}", "{0} — {cat}"],

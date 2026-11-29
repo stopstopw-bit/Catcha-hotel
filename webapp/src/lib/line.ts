@@ -196,7 +196,7 @@ export function buildAppointmentConfirmFlex(booking: {
   const isRoom = booking.service === "room";
   const serviceTitle = isRoom
     ? `${t("roomServicePrefix", "ห้องพัก")} · ${politeCat(booking.catName)}`
-    : `${t("groomServicePrefix", "อาบน้ำ & กรูมมิ่ง")} · ${politeCat(booking.catName)}`;
+    : `${t("groomServicePrefix", "อาบน้ำแมว")} · ${politeCat(booking.catName)}`;
   const dateText = isRoom
     ? formatBookingWhen({
         service: booking.service,

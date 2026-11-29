@@ -8,14 +8,20 @@ import { FlagIcon } from "./FlagIcon";
 
 const LANG_NAME: Record<Locale, string> = { th: "ไทย", en: "English" };
 
-/** เปลี่ยนภาษา + ลูกค้าที่สมัครแล้ว จำภาษาไว้ที่ร้าน (การ์ด LINE ต่อจากนี้ส่งภาษานี้) */
-function useChooseLang() {
+/**
+ * เปลี่ยนภาษา + ลูกค้าที่สมัครแล้ว จำภาษาไว้ที่ร้าน (การ์ด LINE ต่อจากนี้ส่งภาษานี้)
+ * saveEnglish=false (ปุ่มเล็กมุมจอ): กดเป็นอังกฤษ = เปลี่ยนแค่หน้าจอ ไม่เปลี่ยนการ์ด LINE
+ *   — กันลูกค้าคนไทยกดเล่น/กดพลาดแล้วการ์ดกลายเป็นอังกฤษไปตลอด (ลูกค้าไทยได้การ์ดอังกฤษ 2026-11-28)
+ *   กดกลับเป็นไทย = จำไทยไว้เสมอ (ทางที่ปลอดภัย)
+ * การ์ดอังกฤษตั้งได้จากคำถามภาษาตอนสมัคร (LanguagePicker) หรือร้านตั้งให้ในหน้าลูกค้าเท่านั้น
+ */
+function useChooseLang(saveEnglish = true) {
   const { locale, setLocale } = useLocale();
   const { profile, customer } = useLiff();
   const choose = (next: Locale) => {
     if (next === locale) return;
     setLocale(next);
-    if (customer && profile?.lineUserId) {
+    if (customer && profile?.lineUserId && (saveEnglish || next === "th")) {
       void customerFetch("/api/customers/self", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -28,7 +34,7 @@ function useChooseLang() {
 
 /** ปุ่มเล็กมุมจอ — กดสลับไทย/อังกฤษ (โชว์ธงของภาษาที่จะเปลี่ยนไป) */
 export function LangSwitch() {
-  const { locale, choose } = useChooseLang();
+  const { locale, choose } = useChooseLang(false);
   const next: Locale = locale === "th" ? "en" : "th";
   return (
     <button

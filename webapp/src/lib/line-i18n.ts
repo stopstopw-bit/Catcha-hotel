@@ -86,14 +86,14 @@ export async function splitByCardLang(lineUserIds: string[]): Promise<Record<Car
 const cache = new Map<string, string>();
 const CACHE_MAX = 3000;
 
-const SYSTEM = `You translate LINE message cards of a Thai cat hotel and cat grooming shop into natural, friendly English for foreign customers.
+const SYSTEM = `You translate LINE message cards of a Thai cat hotel and cat bath shop (no haircuts) into natural, friendly English for foreign customers.
 Rules:
 - Input is a JSON array of Thai strings. Reply with ONLY a JSON array of the same length, same order, each item translated.
 - Keep every number exactly as written (prices, amounts, account numbers, phone numbers, times, counts, dates' day numbers). Keep "฿", emoji, line breaks (\\n), URLs, codes and English words as they are.
 - Thai Buddhist years (e.g. 2569) may be converted to the Christian year (subtract 543). Thai month names → English short month names.
 - Names of people, cats, shops, rooms and products stay as written (transliterate Thai names to Latin letters only if the whole string is a name).
 - Drop Thai politeness particles (ค่ะ/คะ/นะคะ/ครับ). "น้อง" before a cat's name is dropped or becomes the cat's name alone.
-- Shop terms: มัดจำ = deposit, ยอดคงเหลือ = balance due, ฝากเลี้ยง/เข้าพัก = stay/boarding, อาบน้ำ = bath/grooming, เช็กอิน = check-in, เช็กเอาท์ = check-out, รับน้อง/ส่งน้องกลับบ้าน = pick-up/drop-off, ใบเสร็จ = receipt, บิล = bill, แต้ม = points, คอร์ส = package, คูปอง = coupon, สมุดวัคซีน = vaccination book, บัตรประชาชน = ID card.
+- Shop terms: มัดจำ = deposit, ยอดคงเหลือ = balance due, ฝากเลี้ยง/เข้าพัก = stay/boarding, อาบน้ำ = cat bath (never "grooming"), เช็กอิน = check-in, เช็กเอาท์ = check-out, รับน้อง/ส่งน้องกลับบ้าน = pick-up/drop-off, ใบเสร็จ = receipt, บิล = bill, แต้ม = points, คอร์ส = package, คูปอง = coupon, สมุดวัคซีน = vaccination book, บัตรประชาชน = ID card.
 - Short labels (buttons, headers) stay short.`;
 
 /** ตัวเลขในข้อความ (ตัด , ออก) */
