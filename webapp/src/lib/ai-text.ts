@@ -23,6 +23,12 @@ export function aiProvider(): AiProvider | null {
   return null;
 }
 
+function aiKeyFor(p: AiProvider) {
+  if (p === "openai") return !!process.env.OPENAI_API_KEY;
+  if (p === "anthropic") return !!process.env.ANTHROPIC_API_KEY;
+  return !!process.env.GEMINI_API_KEY;
+}
+
 async function postJson(url: string, headers: Record<string, string>, body: unknown) {
   const res = await fetch(url, {
     method: "POST",
@@ -46,8 +52,10 @@ export async function generateAiText(opts: {
   temperature?: number;
   /** งานแปล/งานที่ต้องเร็ว — Gemini รุ่นใหม่คิดน้อยลง (ตอบเร็วขึ้นมาก) */
   fast?: boolean;
+  /** บังคับใช้เจ้านี้เท่านั้น (ไม่มีคีย์เจ้านี้ = null) — เช่น ตอบแชทลูกค้าใช้ ChatGPT ตามที่ร้านเลือก */
+  only?: AiProvider;
 }): Promise<{ text: string; provider: AiProvider } | null> {
-  const provider = aiProvider();
+  const provider = opts.only ? (aiKeyFor(opts.only) ? opts.only : null) : aiProvider();
   if (!provider) return null;
   const maxTokens = opts.maxTokens ?? 600;
 
@@ -56,7 +64,7 @@ export async function generateAiText(opts: {
       "https://api.openai.com/v1/chat/completions",
       { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
       {
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        model: (opts.only === "openai" && process.env.OPENAI_CHAT_MODEL) || process.env.OPENAI_MODEL || "gpt-4o-mini",
         max_tokens: maxTokens,
         temperature: opts.temperature ?? 1,
         messages: [
