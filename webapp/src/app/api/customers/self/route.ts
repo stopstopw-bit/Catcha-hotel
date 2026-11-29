@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
   if (typeof body.marketingConsent === "boolean")
     patch.marketingConsent = body.marketingConsent;
   // ลูกค้าสลับภาษาในแอป → การ์ด LINE ต่อจากนี้ใช้ภาษานั้น
-  if (body.language === "en" || body.language === "th") patch.language = body.language;
+  // ภาษาการ์ด LINE ร้านตั้งเองในหน้าลูกค้าเท่านั้น (เจ้าของสั่ง 2026-11-29) — ลูกค้าเปลี่ยนเองไม่ได้
   await updateCustomer(c.id, patch);
 
   // id ของน้องที่เพิ่งสร้าง เรียงตามลำดับใน body.cats — หน้าโปรไฟล์ใช้อัปรูปที่เลือกไว้ก่อนบันทึก

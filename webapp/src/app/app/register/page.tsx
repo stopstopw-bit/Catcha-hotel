@@ -300,7 +300,6 @@ export default function RegisterPage() {
           referralCode: (referralOn && hasReferralCode && referralCode.trim()) || undefined,
           postalCode: postalCode || undefined,
           marketingConsent: consent,
-          language: locale,
           cats: cats
             .filter((c) => c.name.trim())
             .map((c) => ({
@@ -390,7 +389,7 @@ export default function RegisterPage() {
         backLabel={L("กลับหน้าแรก", "Back to home")}
       />
 
-      {/* ถามภาษาก่อนเลย — เลือกแล้วฟอร์มเปลี่ยนภาษาทันที และร้านจำไว้ส่งการ์ด LINE ภาษานี้ */}
+      {/* ถามภาษาก่อนเลย — เลือกแล้วฟอร์มเปลี่ยนภาษาทันที (ไม่เปลี่ยนภาษาการ์ด LINE — ร้านตั้งในหน้าลูกค้า) */}
       <LanguagePicker className="mb-4" />
 
       {fromLink && referralOn && (

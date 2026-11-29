@@ -33,8 +33,7 @@ export async function POST(req: NextRequest) {
   const addressMapUrl = String(body.addressMapUrl || "").trim();
   const postalCode = String(body.postalCode || "").trim();
   const marketingConsent = body.marketingConsent !== false;
-  // ภาษาที่ลูกค้าใช้กรอกฟอร์ม — ใช้เลือกภาษาการ์ด LINE ต่อไป
-  const language = body.language === "en" ? "en" : body.language === "th" ? "th" : undefined;
+  // ภาษาการ์ด LINE ร้านตั้งเองในหน้าลูกค้าเท่านั้น (เจ้าของสั่ง 2026-11-29) — ไม่รับจากฟอร์มสมัคร
   const cats = Array.isArray(body.cats)
     ? body.cats.map(parseCatInput)
     : [];
@@ -76,7 +75,6 @@ export async function POST(req: NextRequest) {
       addressMapUrl: addressMapUrl || undefined,
       postalCode: postalCode || undefined,
       marketingConsent,
-      language,
       cats,
     });
   } catch (e) {

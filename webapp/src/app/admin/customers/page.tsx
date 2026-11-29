@@ -1760,7 +1760,7 @@ function CustomerSummaryCard({
   const [mergeOpen, setMergeOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
-  /** ภาษาการ์ด LINE ของลูกค้าคนนี้ (ลูกค้าตั้งเองตอนสมัคร/สลับในแอป หรือร้านตั้งให้ตรงนี้) */
+  /** ภาษาการ์ด LINE ของลูกค้าคนนี้ — ร้านตั้งตรงนี้ที่เดียว (ไม่ตั้ง = ไทย) */
   const setCardLanguage = async (language: "th" | "en") => {
     if ((customer.language || "th") === language) return;
     const res = await fetch("/api/customers", {
