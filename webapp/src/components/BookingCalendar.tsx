@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { Avatar, EmptyState, MoreMenu, Segmented } from "@/components/ui";
 import { BookingEditModal, type EditableBooking } from "@/components/BookingEditModal";
 import { CustomerSendButtons } from "@/components/CustomerSendButtons";
+import { StayNoteBox } from "@/components/StayNoteBox";
 import { VaccinePhotosAdmin } from "@/components/VaccinePhotosAdmin";
 import { IntakeAnswers } from "@/components/IntakeAnswers";
 import { InvoiceActionButtons } from "@/components/InvoiceActionButtons";
@@ -2550,6 +2551,8 @@ export function BookingCalendar() {
                   </div>
                 </div>
                 <CatTags group={group} />
+                {/* โน้ตของบ้านนี้เฉพาะรอบนี้ + เตือนโน้ตรอบที่แล้ว (อาบก่อนกลับระหว่างพักใช้โน้ตของการเข้าพัก) */}
+                {(b.service === "room" || !stayForGroom(b, liveBookings)) && <StayNoteBox group={group} />}
                 {/* อาบก่อนกลับระหว่างเข้าพัก ใช้ข้อตกลง/สมุดวัคซีนของการเข้าพัก — ไม่ซ้ำแถวที่นี่ */}
                 {(b.service === "room" || !stayForGroom(b, liveBookings)) &&
                   (b.consentAcceptedAt ? (
