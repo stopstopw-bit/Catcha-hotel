@@ -68,6 +68,13 @@ export const ROOM_COMPOSITION: Record<string, { typeId: string; units: number }[
   ],
 };
 
+/**
+ * ห้องเชื่อมที่ต้องใช้ "เลขห้องเดียวกัน" ทุกส่วน — ตรงกับห้องจริงในร้าน
+ * Cat Tower = MiNi Meow #n (ชั้นบน) ซ้อนอยู่บน Mid Cozy #n (ชั้นล่าง) เปิดทะลุถึงกันได้เฉพาะคู่ที่ซ้อนกันจริง
+ * จะเอา MiNi #1 ไปคู่กับ Mid #3 ไม่ได้ เพราะไม่ได้อยู่ติดกัน
+ */
+export const STACKED_COMPOSITION = new Set(["cat-tower"]);
+
 /** ห้องเชื่อมนี้ประกอบจากห้องจริงอะไรบ้าง (ไม่ใช่ห้องเชื่อม = undefined) */
 export function compositionOf(typeId: string) {
   return ROOM_COMPOSITION[typeId];
@@ -418,6 +425,24 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
 
     const claimed: { typeId: string; unit: number }[] = [];
     let ok = true;
+    if (STACKED_COMPOSITION.has(compType.id)) {
+      // ห้องซ้อนบน-ล่าง — ทุกส่วนต้องเป็นเลขห้องเดียวกัน (ห้องที่ไม่ต้องรับต่อวันเดียวกันได้ก่อน)
+      const maxU = Math.min(...parts.map((p) => physical.find((x) => x.id === p.typeId)?.count || 0));
+      const cols: number[] = [];
+      for (let u = 1; u <= maxU; u++) {
+        if (parts.every((p) => fits(p.typeId, u, me, hh, true))) cols.push(u);
+      }
+      const relaxedTight = (u: number) => parts.some((p) => tight(p.typeId, u, range, hh, inT, outT));
+      const u = cols.find((c) => !relaxedTight(c)) ?? cols[0];
+      if (!u) {
+        overflow.add(b.segKey);
+        continue;
+      }
+      claimed.push(...parts.map((p) => ({ typeId: p.typeId, unit: u })));
+      for (const c of claimed) add(c.typeId, c.unit, { range, hh, composite: true, dayCare, inTime: inT, outTime: outT });
+      assign.set(b.segKey, { units: claimed, partOf: compType.name, compositeId: compType.id });
+      continue;
+    }
     for (const part of parts) {
       const t = physical.find((x) => x.id === part.typeId);
       const free: number[] = [];
@@ -428,7 +453,7 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
         )
           free.push(u);
       }
-      // ห้องเชื่อมต้องเป็นห้องติดกัน (เปิดทะลุถึงกันได้จริง) — ไม่มีชุดติดกันค่อยเอาที่ว่าง
+      // ห้องเชื่อมต้องเป็นห้องเลขติดกันเท่านั้น (เปิดทะลุถึงกันได้จริง เช่น #3+#4) — ไม่มีชุดติดกัน = ไม่มีห้อง
       // ในแต่ละแบบ ห้องที่ไม่ต้องรับต่อวันเดียวกันได้ก่อน
       const isTight = (u: number) => tight(part.typeId, u, range, hh, inT, outT);
       const relaxed = free.filter((u) => !isTight(u)).concat(free.filter(isTight));
@@ -444,7 +469,7 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
           }
           best = best || w;
         }
-        if (best) pick = best;
+        pick = best || [];
       }
       if (pick.length < part.units) {
         ok = false;
@@ -608,8 +633,23 @@ export function typeAvailability(
   const pool = ignoreBookingId ? bookings.filter((b) => b.id !== ignoreBookingId) : bookings;
 
   // ห้องเชื่อมขายได้กี่ชุด = ห้องจริงที่ว่างหารด้วยจำนวนห้องที่ต้องใช้ (ส่วนประกอบที่ตึงที่สุด)
+  const stacked = !!parts && STACKED_COMPOSITION.has(typeId);
   const totalFor = (board: RoomBoard | null) => {
     if (!parts) return type?.count || 0;
+    if (stacked) {
+      // ห้องซ้อนบน-ล่าง: นับเฉพาะเลขห้องที่ว่างครบทุกชั้น
+      const maxU = Math.min(...parts.map((p) => rooms.find((r) => r.id === p.typeId)?.count || 0));
+      if (!board) return Math.max(0, maxU);
+      let n = 0;
+      for (let u = 1; u <= maxU; u++) {
+        const allFree = parts.every((p) => {
+          const s = board.byType.find((x) => x.typeId === p.typeId)?.units[u - 1];
+          return !!s && s.staying.length === 0 && !s.partOf && !s.closed;
+        });
+        if (allFree) n++;
+      }
+      return n;
+    }
     return Math.min(
       ...parts.map((p) => {
         const t = board
@@ -618,7 +658,18 @@ export function typeAvailability(
         const avail = board
           ? t?.free ?? 0
           : rooms.find((r) => r.id === p.typeId)?.count || 0;
-        return Math.floor(avail / p.units);
+        if (!board || p.units <= 1 || !t) return Math.floor(avail / p.units);
+        // ห้องเชื่อมเลขติดกัน: นับชุดห้องว่างที่อยู่ติดกันจริง (ว่าง #4 กับ #6 ไม่นับเป็น 1 ชุด)
+        let sets = 0;
+        let run = 0;
+        for (const s of t.units) {
+          if (s.staying.length === 0 && !s.partOf && !s.closed) run++;
+          else {
+            sets += Math.floor(run / p.units);
+            run = 0;
+          }
+        }
+        return sets + Math.floor(run / p.units);
       })
     );
   };
