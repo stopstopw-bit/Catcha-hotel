@@ -263,6 +263,8 @@ const typeMatches = (b: BoardBooking, type: { id: string; name: string }) => {
 };
 
 type Occupant = {
+  /** ห้องเดี่ยวที่ระบบจัดเอง (ไม่ได้ปักหมุด) — ย้ายหลบให้ห้องเชื่อมได้ */
+  segKey?: string;
   range: [string, string];
   hh: string;
   composite: boolean;
@@ -355,6 +357,78 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
 
   const assign = new Map<string, StayAssignment>();
   const overflow = new Set<string>();
+
+  // ห้องนี้ว่างตลอดช่วงของเราไหม (ไม่มีใครชนเลย)
+  const isFree = (t: string, u: number, me: TimeSlot) =>
+    u >= 1 && u <= (physical.find((x) => x.id === t)?.count || 0) && !(occ.get(slot(t, u)) || []).some((o) => slotsClash(o, me));
+  // คะแนน "ทำให้ห้องเชื่อมขายยากขึ้นแค่ไหน" ถ้าเอาห้องนี้ไปขายเดี่ยว — ต่ำ = ดี
+  // ห้องข้างๆ ที่ยังว่าง (คู่ Duo) และห้องเลขเดียวกันอีกชั้นที่ยังว่าง (Cat Tower)
+  const packScore = (t: string, u: number, me: TimeSlot) => {
+    let score = 0;
+    for (const [cid, comp] of Object.entries(ROOM_COMPOSITION)) {
+      if (!rooms.some((r) => r.id === cid)) continue;
+      const mine = comp.find((p) => p.typeId === t);
+      if (!mine) continue;
+      if (STACKED_COMPOSITION.has(cid)) {
+        if (comp.every((p) => p.typeId === t || isFree(p.typeId, u, me))) score += 1;
+      } else if (mine.units > 1) {
+        if (isFree(t, u - 1, me)) score += 1;
+        if (isFree(t, u + 1, me)) score += 1;
+      }
+    }
+    return score;
+  };
+  // ห้องเชื่อมหาชุดว่างไม่ได้ — ลองย้ายห้องเดี่ยวที่ระบบจัดเอง (ไม่ได้ปักหมุด) ไปห้องอื่นแบบเดียวกันเพื่อเปิดทาง
+  // ย้ายได้ครบทุกตัวถึงจะใช้ ไม่งั้นคืนทุกอย่างเหมือนเดิม
+  const tryClear = (cells: { typeId: string; unit: number }[], me: TimeSlot): boolean => {
+    const removed: { typeId: string; unit: number; o: Occupant }[] = [];
+    for (const c of cells) {
+      for (const o of occ.get(slot(c.typeId, c.unit)) || []) {
+        if (!slotsClash(o, me)) continue;
+        if (!o.segKey || o.composite) return false;
+        removed.push({ ...c, o });
+      }
+    }
+    if (removed.length === 0) return false;
+    const take = (t: string, u: number, o: Occupant) => {
+      const l = occ.get(slot(t, u));
+      if (l) l.splice(l.indexOf(o), 1);
+    };
+    for (const r of removed) take(r.typeId, r.unit, r.o);
+    const hold: Occupant = { ...me, hh: "__hold__", composite: true };
+    for (const c of cells) add(c.typeId, c.unit, hold);
+    const moved: { typeId: string; to: number; o: Occupant }[] = [];
+    let ok = true;
+    for (const r of removed) {
+      const count = physical.find((x) => x.id === r.typeId)?.count || 0;
+      let to = 0;
+      // บ้านเดียวกันที่เพิ่งย้ายไป อยู่ห้องเดียวกันต่อ
+      for (const m of moved) if (!to && m.typeId === r.typeId && m.o.hh === r.o.hh && fits(r.typeId, m.to, r.o, r.o.hh, false)) to = m.to;
+      let bestScore = Infinity;
+      for (let v = 1; v <= count && !to; v++) {
+        if (!fits(r.typeId, v, r.o, r.o.hh, false)) continue;
+        const sc = packScore(r.typeId, v, r.o);
+        if (sc < bestScore) {
+          bestScore = sc;
+          to = v;
+        }
+      }
+      if (!to) {
+        ok = false;
+        break;
+      }
+      add(r.typeId, to, r.o);
+      moved.push({ typeId: r.typeId, to, o: r.o });
+    }
+    for (const c of cells) take(c.typeId, c.unit, hold);
+    if (!ok) {
+      for (const m of moved) take(m.typeId, m.to, m.o);
+      for (const r of removed) add(r.typeId, r.unit, r.o);
+      return false;
+    }
+    for (const m of moved) assign.set(m.o.segKey!, { units: [{ typeId: m.typeId, unit: m.to }] });
+    return true;
+  };
   const live: Piece[] = expandBySegments(
     bookings.filter((b) => b.service === "room" && isLive(b) && b.checkin)
   );
@@ -397,14 +471,15 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
         if (hasHousemate && fits(type.id, u, me, hh, false)) picked = u;
       }
       // ห้องว่างจริงทั้งวันก่อน แล้วค่อยห้องที่ต้องรับต่อวันเดียวกัน
-      for (let u = 1; u <= type.count && !picked; u++) {
-        if (fits(type.id, u, me, hh, false) && !tight(type.id, u, range, hh, inT, outT)) picked = u;
-      }
-      for (let u = 1; u <= type.count && !picked; u++) {
-        if (fits(type.id, u, me, hh, false)) picked = u;
+      // ในกลุ่มเดียวกัน เลือกห้องที่ "ไม่ขวางห้องเชื่อม" (เก็บคู่ห้องติดกัน/บน-ล่างที่ว่างไว้ขาย) ก่อน
+      if (!picked) {
+        const ok = Array.from({ length: type.count }, (_, i) => i + 1).filter((u) => fits(type.id, u, me, hh, false));
+        const best = (list: number[]) =>
+          list.reduce((a, u) => (a && packScore(type.id, a, me) <= packScore(type.id, u, me) ? a : u), 0);
+        picked = best(ok.filter((u) => !tight(type.id, u, range, hh, inT, outT))) || best(ok);
       }
       if (picked) {
-        add(type.id, picked, { range, hh, composite: false, dayCare, inTime: inT, outTime: outT });
+        add(type.id, picked, { segKey: b.segKey, range, hh, composite: false, dayCare, inTime: inT, outTime: outT });
         assign.set(b.segKey, { units: [{ typeId: type.id, unit: picked }] });
       } else overflow.add(b.segKey);
       continue;
@@ -433,7 +508,10 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
         if (parts.every((p) => fits(p.typeId, u, me, hh, true))) cols.push(u);
       }
       const relaxedTight = (u: number) => parts.some((p) => tight(p.typeId, u, range, hh, inT, outT));
-      const u = cols.find((c) => !relaxedTight(c)) ?? cols[0];
+      let u = cols.find((c) => !relaxedTight(c)) ?? cols[0];
+      for (let c = 1; c <= maxU && !u; c++) {
+        if (tryClear(parts.map((p) => ({ typeId: p.typeId, unit: c })), me)) u = c;
+      }
       if (!u) {
         overflow.add(b.segKey);
         continue;
@@ -468,6 +546,14 @@ export function assignStays(rooms: BoardRoomType[], bookings: BoardBooking[]) {
             break;
           }
           best = best || w;
+        }
+        if (!best) {
+          // ไม่มีชุดติดกันว่าง — ย้ายห้องเดี่ยวหลบให้ (ห้องที่ถูกห้องเชื่อม/ปักหมุดใช้อยู่ย้ายไม่ได้)
+          for (let st = 1; st + part.units - 1 <= (t?.count || 0) && !best; st++) {
+            const w = Array.from({ length: part.units }, (_, j) => st + j);
+            if (w.some((u) => claimed.some((c) => c.typeId === part.typeId && c.unit === u))) continue;
+            if (tryClear(w.map((unit) => ({ typeId: part.typeId, unit })), me)) best = w;
+          }
         }
         pick = best || [];
       }
@@ -697,6 +783,28 @@ export function typeAvailability(
       free = f;
       tightestDate = d;
     }
+  }
+  if (parts && total > 0) {
+    // ห้องเชื่อม: ลองจองหลอกทีละห้องดูว่าจัดได้จริงกี่ห้อง (ระบบย้ายห้องเดี่ยวหลบให้ได้)
+    // แม่นกว่านับห้องว่างรายคืน เพราะห้องเดี่ยวที่ไม่ได้ปักหมุดขยับไปห้องอื่นได้
+    const base = assignStays(rooms, pool).overflow.size;
+    let sim = 0;
+    for (let k = 1; k <= total; k++) {
+      const probes: BoardBooking[] = Array.from({ length: k }, (_, i) => ({
+        id: `__probe${i}`,
+        catName: "",
+        customerName: `__probe${i}`,
+        service: "room",
+        room: typeId,
+        checkin,
+        checkout,
+        arrivalTime: times?.inTime,
+        pickupTime: times?.outTime,
+      }));
+      if (assignStays(rooms, [...pool, ...probes]).overflow.size > base) break;
+      sim = k;
+    }
+    free = sim;
   }
   return { free, total, tightestDate };
 }
