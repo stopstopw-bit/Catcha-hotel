@@ -11,7 +11,7 @@ import { TransportPicker } from "@/components/TransportPicker";
 import type { BookingTransport } from "@/lib/transport";
 import { isUnknownCat, pickableCatNames } from "@/lib/unknown-cat";
 import { GROOM_PROGRAMS, type GroomProgram } from "@/lib/grooming-prices";
-import { freeUnitsForRange, turnoverUnitsForRange, turnoverLabel, roomCapacity, compositionOf, type BoardBooking, type RoomClosure } from "@/lib/room-board";
+import { assignStays, freeUnitsForRange, turnoverUnitsForRange, turnoverLabel, roomCapacity, compositionOf, type BoardBooking, type RoomClosure } from "@/lib/room-board";
 import { RoomMovesEditor } from "@/components/RoomMovesEditor";
 import type { RoomSegment } from "@/lib/room-segments";
 import { useConfig } from "@/components/ConfigProvider";
@@ -193,10 +193,24 @@ export function BookingEditModal({
     });
   }, [boardRooms, roomBookings, roomSel, checkinSel, checkoutSel, firstOut, booking.id, arrivalSel, pickupSel]);
 
-  // เปลี่ยนห้อง/วัน แล้วเลขที่เคยเลือกไว้ไม่ว่างแล้ว → เคลียร์ทิ้ง (ให้ระบบเดาเองแทน)
+  // เปลี่ยนห้อง/วัน แล้วเลขที่เคยเลือกไว้ไม่ว่างแล้ว → หาเลขห้องว่างอื่นให้แทน
+  // ห้ามปล่อยว่าง: นัดที่ปักเลขห้องไว้คือนัดที่ "จองแยกห้อง" ถ้าถอนหมุด ผังห้องจะจับไปรวมกับแมวบ้านเดียวกัน
+  // (เจ้าของเจอ 2026-12-02: จอง 2 ห้อง เลื่อนวันไปมาแล้วโดนรวมเป็นห้องเดียว)
+  // ไม่มีห้องว่างอื่นเลย → คงเลขเดิมไว้ ให้ผังห้องเตือนชนเห็นๆ ดีกว่าแอบรวมห้อง
+  const siblingUnits = useMemo(() => {
+    const ids = new Set(siblings.map((s) => s.id));
+    return new Set(
+      roomBookings
+        .filter((b) => ids.has(b.id) && (b.room || "") === roomSel && b.roomUnit)
+        .map((b) => b.roomUnit as number)
+    );
+  }, [roomBookings, siblings, roomSel]);
+  const roomsLoaded = boardRooms.some((r) => r.id === roomSel);
   useEffect(() => {
-    if (roomUnit != null && !freeUnits.includes(roomUnit)) setRoomUnit(null);
-  }, [freeUnits, roomUnit]);
+    if (roomUnit == null || !roomsLoaded || freeUnits.includes(roomUnit)) return;
+    const alt = freeUnits.find((u) => !siblingUnits.has(u));
+    if (alt != null) setRoomUnit(alt);
+  }, [freeUnits, roomUnit, roomsLoaded, siblingUnits]);
   // ค่าเริ่มต้นติ๊กไว้เลย — ปกติเจ้าของเลื่อนนัด ก็อยากเลื่อนให้ครบทุกตัวในบ้านอยู่แล้ว
   const [applyToSiblings, setApplyToSiblings] = useState(true);
   // ปิดข้อความอัตโนมัติเฉพาะนัดนี้ (คนละเรื่องกับปิดทั้งร้านในหน้าตั้งค่า)
@@ -352,6 +366,26 @@ export function BookingEditModal({
       setSaving(false);
       alert("บันทึกไม่สำเร็จ");
       return;
+    }
+
+    // 2.5) แยกห้อง — ตัวนี้ปักเลขห้องไว้ แต่น้องในบ้านที่ห้องแบบเดียวกันยังให้ระบบจัดเอง
+    //      ผังห้องจะจับน้องตัวนั้นมาอยู่ห้องเดียวกับตัวนี้ → ปักหมุดน้องไว้ที่ห้องเดิมของมันด้วย ถึงจะแยกกันจริง
+    const datesSame =
+      String(fd.get("checkin") || "") === (booking.checkin || booking.date || "") &&
+      String(fd.get("checkout") || "") === (booking.checkout || "");
+    if (service === "room" && roomUnit != null && datesSame && payload.room && !compositionOf(payload.room)) {
+      const { assign } = assignStays(boardRooms, roomBookings);
+      const sibIds = new Set(siblings.map((x) => x.id));
+      for (const sb of roomBookings) {
+        if (!sibIds.has(sb.id) || sb.roomUnit || (sb.room || "") !== payload.room || sb.roomSegments?.length) continue;
+        const cur = assign.get(sb.id)?.units[0]?.unit;
+        if (!cur || cur === roomUnit) continue;
+        await fetch("/api/bookings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: sb.id, action: "update", roomUnit: cur }),
+        });
+      }
     }
 
     // 3) ย้ายห้องกลางทาง — น้องในบ้านที่อยู่ห้องเดียวกัน (ช่วงห้องเดิมเหมือนกัน) ย้ายไปด้วยกัน
@@ -580,7 +614,8 @@ export function BookingEditModal({
                     เลือกห้องจริง (ไม่บังคับ)
                   </p>
                   <p className="mb-2 text-[10px] text-brown-faint">
-                    ไม่เลือก = ให้ระบบจัดห้องให้อัตโนมัติ
+                    ไม่เลือก = ให้ระบบจัดห้องให้อัตโนมัติ (แมวบ้านเดียวกันอยู่ห้องเดียวกัน)
+                    {siblings.length > 0 && " · เลือกเลขห้องให้ตัวนี้ = แยกห้องจากน้องตัวอื่นในบ้าน"}
                   </p>
                   {freeUnits.length === 0 ? (
                     <p className="text-[10px] text-brown-faint">ไม่มีห้องว่างให้เลือกช่วงนี้</p>
