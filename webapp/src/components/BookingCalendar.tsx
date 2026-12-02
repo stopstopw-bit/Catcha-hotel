@@ -1364,7 +1364,13 @@ export function BookingCalendar() {
   }));
   const board = buildRoomBoard(boardRoomTypes, liveBookings, activeDate);
   // ห้องเชื่อมไม่มีชุดว่าง แต่ย้ายนัดที่ยังไม่ถึงวันเข้าแล้วได้ห้อง — แจ้งเตือนให้ร้านตัดสินใจย้ายเอง
-  const moveSuggestion = suggestRoomMoves(boardRoomTypes, liveBookings);
+  // คำนวณข้อเสนอพลาดก็แค่ไม่แสดงกล่องนี้ ห้ามทำทั้งหน้าตารางพัง
+  let moveSuggestion: ReturnType<typeof suggestRoomMoves> = null;
+  try {
+    moveSuggestion = suggestRoomMoves(boardRoomTypes, liveBookings);
+  } catch (e) {
+    console.error("suggestRoomMoves", e);
+  }
   const applyRoomMoves = async () => {
     if (!moveSuggestion || applyingMoves) return;
     const list = moveSuggestion.moves
