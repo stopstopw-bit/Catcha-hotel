@@ -43,6 +43,10 @@ export function ErrorScreen({ error, reset }: { error: Error & { digest?: string
               </button>
             </div>
             {error.digest && <p className="mt-3 text-[10px] text-[#a8968a]">{L("รหัส", "Code")}: {error.digest}</p>}
+            {/* ข้อความ error สั้นๆ — แคปหน้าจอส่งมาแล้วรู้เลยว่าพังตรงไหน ไม่ต้องเดา */}
+            {!error.digest && error.message && (
+              <p className="mt-3 break-words text-[10px] text-[#a8968a]">{String(error.message).slice(0, 160)}</p>
+            )}
           </>
         )}
       </div>
