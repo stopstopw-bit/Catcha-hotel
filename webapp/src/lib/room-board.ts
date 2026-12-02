@@ -419,16 +419,19 @@ export function assignStays(
     for (const r of removed) take(r.typeId, r.unit, r.o);
     const hold: Occupant = { ...me, hh: "__hold__", composite: true };
     for (const c of cells) add(c.typeId, c.unit, hold);
-    const moved: { typeId: string; to: number; o: Occupant }[] = [];
+    const moved: { typeId: string; from: number; to: number; o: Occupant }[] = [];
     let ok = true;
     for (const r of removed) {
       const count = physical.find((x) => x.id === r.typeId)?.count || 0;
       let to = 0;
-      // บ้านเดียวกันที่เพิ่งย้ายไป อยู่ห้องเดียวกันต่อ
-      for (const m of moved) if (!to && m.typeId === r.typeId && m.o.hh === r.o.hh && fits(r.typeId, m.to, r.o, r.o.hh, false)) to = m.to;
+      // บ้านเดียวกันที่ "อยู่ห้องเดียวกันมาแต่แรก" ย้ายไปด้วยกัน
+      // แมวที่จองแยกห้อง (คนละเลขห้อง) ห้ามจับมารวมห้องเดียว — เจ้าของเจอเคสจอง 2 ห้องแล้วโดนรวม (2026-12-02)
+      for (const m of moved)
+        if (!to && m.typeId === r.typeId && m.from === r.unit && m.o.hh === r.o.hh && fits(r.typeId, m.to, r.o, r.o.hh, false)) to = m.to;
       let bestScore = Infinity;
       for (let v = 1; v <= count && !to; v++) {
-        if (!fits(r.typeId, v, r.o, r.o.hh, false)) continue;
+        // ย้ายไปได้เฉพาะห้องที่ว่างจริงตลอดช่วง (ไม่แทรกเข้าห้องที่มีแมวอยู่แล้ว แม้เป็นบ้านเดียวกัน)
+        if (!isFree(r.typeId, v, r.o)) continue;
         const sc = packScore(r.typeId, v, r.o);
         if (sc < bestScore) {
           bestScore = sc;
@@ -440,7 +443,7 @@ export function assignStays(
         break;
       }
       add(r.typeId, to, r.o);
-      moved.push({ typeId: r.typeId, to, o: r.o });
+      moved.push({ typeId: r.typeId, from: r.unit, to, o: r.o });
     }
     for (const c of cells) take(c.typeId, c.unit, hold);
     if (!ok) {
