@@ -71,10 +71,26 @@ export const ROOM_COMPOSITION: Record<string, { typeId: string; units: number }[
 
 /**
  * ห้องเชื่อมที่ต้องใช้ "เลขห้องเดียวกัน" ทุกส่วน — ตรงกับห้องจริงในร้าน
- * Cat Tower = MiNi Meow #n (ชั้นบน) ซ้อนอยู่บน Mid Cozy #n (ชั้นล่าง) เปิดทะลุถึงกันได้เฉพาะคู่ที่ซ้อนกันจริง
+ * Cat Tower = Mid Cozy #n (ชั้นบน) ซ้อนอยู่บน MiNi Meow #n (ชั้นล่าง) เปิดทะลุถึงกันได้เฉพาะคู่ที่ซ้อนกันจริง
  * จะเอา MiNi #1 ไปคู่กับ Mid #3 ไม่ได้ เพราะไม่ได้อยู่ติดกัน
  */
 export const STACKED_COMPOSITION = new Set(["cat-tower"]);
+
+/** ชั้นของห้องซ้อนตามร้านจริง (บน → ล่าง) — ผังห้องเรียงประเภทห้องตามนี้ ให้ดูเหมือนตึกจริง */
+export const STACK_FLOORS: Record<string, string[]> = {
+  "cat-tower": ["mid-cozy", "mini-meow"],
+};
+
+/** เรียงประเภทห้องบนผังให้ชั้นบนอยู่ก่อนชั้นล่าง (ประเภทอื่นอยู่ที่เดิม) */
+export function orderByFloor<T extends { typeId: string }>(types: T[]): T[] {
+  const out = [...types];
+  for (const floors of Object.values(STACK_FLOORS)) {
+    const idx = floors.map((id) => out.findIndex((t) => t.typeId === id)).filter((i) => i >= 0).sort((a, b) => a - b);
+    const items = floors.map((id) => out.find((t) => t.typeId === id)).filter((t): t is T => !!t);
+    idx.forEach((i, k) => (out[i] = items[k]));
+  }
+  return out;
+}
 
 /** ห้องเชื่อมนี้ประกอบจากห้องจริงอะไรบ้าง (ไม่ใช่ห้องเชื่อม = undefined) */
 export function compositionOf(typeId: string) {
