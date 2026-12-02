@@ -207,7 +207,8 @@ export function BookingEditModal({
   }, [roomBookings, siblings, roomSel]);
   const roomsLoaded = boardRooms.some((r) => r.id === roomSel);
   useEffect(() => {
-    if (roomUnit == null || !roomsLoaded || freeUnits.includes(roomUnit)) return;
+    // ห้องที่น้องในบ้านอยู่ด้วยกัน (จองห้องเดียวกัน) ไม่นับว่าไม่ว่าง — ห้ามแยกออกเอง
+    if (roomUnit == null || !roomsLoaded || freeUnits.includes(roomUnit) || siblingUnits.has(roomUnit)) return;
     const alt = freeUnits.find((u) => !siblingUnits.has(u));
     if (alt != null) setRoomUnit(alt);
   }, [freeUnits, roomUnit, roomsLoaded, siblingUnits]);
