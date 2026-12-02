@@ -30,6 +30,7 @@ import {
   nearestUnitSet,
   shortNightRange,
   type NearestUnitSet,
+  orderByFloor,
 } from "@/lib/room-board";
 import { roomOn, roomSummary } from "@/lib/room-segments";
 import { RoomClosureSheet } from "@/components/RoomClosureSheet";
@@ -2034,7 +2035,7 @@ export function BookingCalendar() {
 
             {/* ผังห้องจริง — แยกตามประเภท ห้องละกล่อง */}
             <div className="space-y-3">
-              {board.byType.map((t) => (
+              {orderByFloor(board.byType).map((t) => (
                 <div key={t.typeId}>
                   <div className="mb-1.5 flex items-baseline justify-between gap-2">
                     <p className="text-[11px] font-extrabold text-catcha-chocolate">
