@@ -11,7 +11,7 @@ import { buildInvoiceReceiptFlex } from "./receipt-card";
 import { buildDepositThanksFlex } from "./line";
 import { renderTemplate } from "./messages";
 import { logAudit } from "./audit-log";
-import { formatBookingTelegram, sendTelegram } from "./telegram";
+import { formatBookingTelegram, sendTelegram, sendTelegramPhoto } from "./telegram";
 import { rewardReferralOnFirstVisit } from "./referral-first-visit";
 
 /**
@@ -128,8 +128,11 @@ export async function verifySlipImage(image: ArrayBuffer, contentType = "image/j
 
 type Match = { inv: InvoiceRecord; mode: "full" | "deposit"; due: number };
 
-/** หาบิลค้างของลูกค้าที่ยอดตรงกับสลิป — ต้องเจอใบเดียวพอดีเท่านั้น */
-export async function matchSlipToInvoice(customerId: string, amount: number) {
+/**
+ * หาบิลค้างของลูกค้าที่ยอดตรงกับสลิป — ต้องเจอใบเดียวพอดีเท่านั้น
+ * preferInvoiceId = ลูกค้าแนบสลิปจากหน้าจ่ายเงินของบิลไหน → ถ้าบิลนั้นตรง ใช้บิลนั้นเลย
+ */
+export async function matchSlipToInvoice(customerId: string, amount: number, preferInvoiceId?: string) {
   const open = (await listInvoices(customerId)).filter((i) => i.status === "pending" && i.total > 0);
   const matches: Match[] = [];
   const dues: { inv: InvoiceRecord; due: number; depositDue: number }[] = [];
@@ -143,7 +146,8 @@ export async function matchSlipToInvoice(customerId: string, amount: number) {
       matches.push({ inv, mode: "deposit", due: depositDue });
     }
   }
-  return { match: matches.length === 1 ? matches[0] : null, matches, dues };
+  const preferred = preferInvoiceId ? matches.find((m) => m.inv.id === preferInvoiceId) : undefined;
+  return { match: preferred || (matches.length === 1 ? matches[0] : null), matches, dues };
 }
 
 /** สลิปเก่าเกินไป (โอนเกิน 7 วันก่อน) = ไม่ลงเอง ให้พนักงานดู */
@@ -178,13 +182,162 @@ async function downloadLineContent(messageId: string, token: string) {
 /** ข้อความสั้นตอบลูกค้าตอนพนักงานต้องตรวจเอง (คุยในแชท = ข้อความธรรมดาได้) */
 const WAIT_TEXT = "ได้รับสลิปแล้วค่ะ 🙏 เดี๋ยวพนักงานตรวจสอบยอดแล้วแจ้งกลับนะคะ";
 
+export type SlipResult =
+  /** ปิดบิลแล้ว / รับมัดจำแล้ว — cards = การ์ดใบเสร็จ/ขอบคุณมัดจำที่ควรส่งลูกค้า */
+  | { status: "paid" | "deposit"; invoiceId: string; cards: object[] }
+  /** ไม่ได้ลงอะไร — แจ้ง Telegram ให้พนักงานตรวจแล้ว */
+  | { status: "review"; reason: string };
+
+/**
+ * แกนกลาง: ผลตรวจสลิป 1 ใบ ของลูกค้า 1 คน → ลงบิล (ถ้าชัวร์) หรือส่งให้พนักงานดู
+ * ใช้ทั้งรูปที่ลูกค้าส่งในแชท และปุ่มแนบสลิปในหน้าจ่ายเงิน (/app/pay/[id])
+ */
+export async function applySlipCheck(opts: {
+  config: SiteConfig;
+  customerId: string;
+  who: string;
+  check: Exclude<SlipCheck, { ok: false; kind: "not_slip" }>;
+  preferInvoiceId?: string;
+  /** แนบมาจากไหน — โชว์ใน Telegram */
+  source: "chat" | "pay_page";
+  /** อัปรูปสลิปแล้วคืน URL (หน้าจ่ายเงิน) — เรียกเฉพาะตอนต้องให้พนักงานดูใน Telegram */
+  slipImageUrl?: () => Promise<string | undefined>;
+}): Promise<SlipResult> {
+  const { config, check } = opts;
+  const via = opts.source === "chat" ? "แชท LINE" : "หน้าจ่ายเงิน";
+  const staff = async (title: string, extra: Record<string, string>) => {
+    const text = formatBookingTelegram(title, {
+      ลูกค้า: esc(opts.who),
+      แนบมาทาง: via,
+      ...extra,
+      ทำต่อ: opts.source === "chat" ? "เปิดแชท LINE OA ดูสลิป แล้วกดรับเงินในหลังร้านเอง" : "ดูรูปสลิป แล้วกดรับเงินในหลังร้านเอง",
+    });
+    const url = opts.slipImageUrl ? await opts.slipImageUrl().catch(() => undefined) : undefined;
+    if (url) {
+      const sent = await sendTelegramPhoto(url, text).catch(() => ({ ok: false }));
+      if (sent.ok) return;
+    }
+    await sendTelegram(text).catch(() => null);
+  };
+  const review = async (title: string, extra: Record<string, string>, reason: string): Promise<SlipResult> => {
+    await staff(title, extra);
+    return { status: "review", reason };
+  };
+
+  if (!check.ok) {
+    if (check.kind === "error") {
+      return review("⚠️ บอทตรวจสลิปไม่ได้ (ระบบตรวจขัดข้อง)", { สาเหตุ: esc(check.message.slice(0, 200)) }, "error");
+    }
+    return review("🚩 สลิปตรวจไม่ผ่าน — ยังไม่ได้ลงบิล", { สาเหตุ: esc(check.message), ...slipLine(check.slip) }, check.reason);
+  }
+
+  const slip = check.slip;
+  if (slipTooOld(slip)) return review("🚩 สลิปเก่าเกิน 7 วัน — ยังไม่ได้ลงบิล", slipLine(slip), "old");
+
+  const { match, dues } = await matchSlipToInvoice(opts.customerId, slip.amount, opts.preferInvoiceId);
+  if (!match) {
+    return review(
+      "🧾 ได้สลิปจริง แต่ยอดไม่ตรงบิลไหนพอดี — ยังไม่ได้ลงบิล",
+      {
+        ...slipLine(slip),
+        บิลค้าง:
+          dues
+            .map((d) => `${d.inv.id} คงเหลือ ${d.due.toLocaleString()}${d.depositDue ? ` (มัดจำ ${d.depositDue.toLocaleString()})` : ""}`)
+            .join(" · ") || "-",
+      },
+      "amount"
+    );
+  }
+
+  const actor = `บอทตรวจสลิป (${via})`;
+  if (match.mode === "deposit") {
+    const res = await receiveInvoiceDeposit(match.inv.id);
+    if (!res.ok) {
+      return review("⚠️ บอทลงมัดจำไม่สำเร็จ", { บิล: match.inv.id, สาเหตุ: res.error, ...slipLine(slip) }, "error");
+    }
+    await logAudit({
+      actor,
+      action: "receive_deposit",
+      resourceType: "invoice",
+      resourceId: match.inv.id,
+      detail: { ลูกค้า: match.inv.customerName, มัดจำ: res.deposit, คงเหลือ: res.remaining, สลิป: slip.transRef, ส่งการ์ดขอบคุณ: "ส่ง (บอท)" },
+    });
+    await sendTelegram(
+      formatBookingTelegram("💰 รับมัดจำแล้ว (บอทตรวจสลิป)", {
+        ลูกค้า: match.inv.customerName,
+        น้องแมว: match.inv.catName,
+        มัดจำ: `${res.deposit} บาท`,
+        คงเหลือ: `${res.remaining} บาท`,
+        บิล: match.inv.id,
+        แนบมาทาง: via,
+        ...slipLine(slip),
+      })
+    ).catch(() => null);
+    const msgs = config.messages;
+    return {
+      status: "deposit",
+      invoiceId: match.inv.id,
+      cards: [
+        buildDepositThanksFlex(
+          {
+            title: msgs.depositThanksTitle,
+            body: renderTemplate(msgs.depositThanksBody, {
+              name: match.inv.customerName,
+              cat: match.inv.catName,
+              amount: res.deposit.toLocaleString(),
+            }),
+            terms: msgs.depositTerms || [],
+            amount: res.deposit,
+          },
+          config.cards?.depositThanks
+        ),
+      ],
+    };
+  }
+
+  const result = await markInvoicePaid(match.inv.id, "transfer");
+  if (!result.ok) {
+    return review("⚠️ บอทปิดบิลไม่สำเร็จ", { บิล: match.inv.id, สาเหตุ: String(result.error), ...slipLine(slip) }, "error");
+  }
+  const paid = result.invoice!;
+  await logAudit({
+    actor,
+    action: "mark_paid",
+    resourceType: "invoice",
+    resourceId: paid.id,
+    detail: { ลูกค้า: paid.customerName, ยอด: paid.total, เก็บรอบนี้: result.settleAmount, วิธีจ่าย: "transfer", สลิป: slip.transRef },
+  });
+  await logAudit({
+    actor,
+    action: "send_receipt",
+    resourceType: "invoice",
+    resourceId: paid.id,
+    detail: { ลูกค้า: paid.customerName, ยอด: paid.total, วิธีส่ง: "บอทตรวจสลิป" },
+  });
+  const gotDeposit = (result.alreadyReceived || 0) > 0;
+  await sendTelegram(
+    formatBookingTelegram(gotDeposit ? "💰 รับยอดคงเหลือแล้ว (บอทตรวจสลิป ปิดบิล)" : "💰 รับชำระเงินแล้ว (บอทตรวจสลิป)", {
+      ลูกค้า: paid.customerName,
+      น้องแมว: paid.catName,
+      ยอดรอบนี้: `${result.settleAmount} บาท`,
+      รวมทั้งบิล: `${paid.total} บาท`,
+      แต้ม: String(paid.pointsEarned || 0),
+      บิล: paid.id,
+      แนบมาทาง: via,
+      ...slipLine(slip),
+    })
+  ).catch(() => null);
+  await rewardReferralOnFirstVisit(result.customer);
+  return { status: "paid", invoiceId: paid.id, cards: [await buildInvoiceReceiptFlex(paid, config)] };
+}
+
 export type SlipOutcome =
   | { handled: false }
-  /** ลงบิลแล้ว — messages = การ์ดที่ควรตอบกลับลูกค้า */
+  /** ตอบลูกค้าแล้ว — messages = การ์ดใบเสร็จ/ขอบคุณ หรือข้อความ "พนักงานจะตรวจ" */
   | { handled: true; messages: object[] };
 
 /**
- * รับรูปจากลูกค้า 1 รูป · handled:false = ไม่ใช่สลิป/ปิดอยู่ ให้ webhook ทำตามเดิม (แจ้งรอเกิน 10 นาที)
+ * รับรูปจากลูกค้าในแชท 1 รูป · handled:false = ไม่ใช่สลิป/ปิดอยู่ ให้ webhook ทำตามเดิม (แจ้งรอเกิน 10 นาที)
  */
 export async function handleSlipImage(opts: {
   config: SiteConfig;
@@ -211,117 +364,12 @@ export async function handleSlipImage(opts: {
   const check = await verifySlipImage(img.data, img.type);
   if (!check.ok && check.kind === "not_slip") return { handled: false };
 
-  const who = customer.name || customer.lineDisplayName || "ลูกค้า";
-  const staff = async (title: string, extra: Record<string, string>) => {
-    await sendTelegram(
-      formatBookingTelegram(title, { ลูกค้า: who, ...extra, ทำต่อ: "เปิดแชท LINE OA ดูสลิป แล้วกดรับเงินในหลังร้านเอง" })
-    ).catch(() => null);
-  };
-
-  if (!check.ok) {
-    if (check.kind === "error") {
-      await staff("⚠️ บอทตรวจสลิปไม่ได้ (ระบบตรวจขัดข้อง)", { สาเหตุ: esc(check.message.slice(0, 200)) });
-    } else {
-      const reason = esc(check.message);
-      await staff("🚩 สลิปตรวจไม่ผ่าน — ยังไม่ได้ลงบิล", { สาเหตุ: reason, ...slipLine(check.slip) });
-    }
-    return { handled: true, messages: [{ type: "text", text: WAIT_TEXT }] };
-  }
-
-  const slip = check.slip;
-  if (slipTooOld(slip)) {
-    await staff("🚩 สลิปเก่าเกิน 7 วัน — ยังไม่ได้ลงบิล", slipLine(slip));
-    return { handled: true, messages: [{ type: "text", text: WAIT_TEXT }] };
-  }
-
-  const { match, dues } = await matchSlipToInvoice(customer.id, slip.amount);
-  if (!match) {
-    await staff("🧾 ได้สลิปจริง แต่ยอดไม่ตรงบิลไหนพอดี — ยังไม่ได้ลงบิล", {
-      ...slipLine(slip),
-      บิลค้าง: dues
-        .map((d) => `${d.inv.id} คงเหลือ ${d.due.toLocaleString()}${d.depositDue ? ` (มัดจำ ${d.depositDue.toLocaleString()})` : ""}`)
-        .join(" · "),
-    });
-    return { handled: true, messages: [{ type: "text", text: WAIT_TEXT }] };
-  }
-
-  const actor = "บอทตรวจสลิป (LINE)";
-  if (match.mode === "deposit") {
-    const res = await receiveInvoiceDeposit(match.inv.id);
-    if (!res.ok) {
-      await staff("⚠️ บอทลงมัดจำไม่สำเร็จ", { บิล: match.inv.id, สาเหตุ: res.error, ...slipLine(slip) });
-      return { handled: true, messages: [{ type: "text", text: WAIT_TEXT }] };
-    }
-    await logAudit({
-      actor,
-      action: "receive_deposit",
-      resourceType: "invoice",
-      resourceId: match.inv.id,
-      detail: { ลูกค้า: match.inv.customerName, มัดจำ: res.deposit, คงเหลือ: res.remaining, สลิป: slip.transRef, ส่งการ์ดขอบคุณ: "ส่ง (บอท)" },
-    });
-    await sendTelegram(
-      formatBookingTelegram("💰 รับมัดจำแล้ว (บอทตรวจสลิป)", {
-        ลูกค้า: match.inv.customerName,
-        น้องแมว: match.inv.catName,
-        มัดจำ: `${res.deposit} บาท`,
-        คงเหลือ: `${res.remaining} บาท`,
-        บิล: match.inv.id,
-        ...slipLine(slip),
-      })
-    ).catch(() => null);
-    const msgs = opts.config.messages;
-    return {
-      handled: true,
-      messages: [
-        buildDepositThanksFlex(
-          {
-            title: msgs.depositThanksTitle,
-            body: renderTemplate(msgs.depositThanksBody, {
-              name: match.inv.customerName,
-              cat: match.inv.catName,
-              amount: res.deposit.toLocaleString(),
-            }),
-            terms: msgs.depositTerms || [],
-            amount: res.deposit,
-          },
-          opts.config.cards?.depositThanks
-        ),
-      ],
-    };
-  }
-
-  const result = await markInvoicePaid(match.inv.id, "transfer");
-  if (!result.ok) {
-    await staff("⚠️ บอทปิดบิลไม่สำเร็จ", { บิล: match.inv.id, สาเหตุ: String(result.error), ...slipLine(slip) });
-    return { handled: true, messages: [{ type: "text", text: WAIT_TEXT }] };
-  }
-  const paid = result.invoice!;
-  await logAudit({
-    actor,
-    action: "mark_paid",
-    resourceType: "invoice",
-    resourceId: paid.id,
-    detail: { ลูกค้า: paid.customerName, ยอด: paid.total, เก็บรอบนี้: result.settleAmount, วิธีจ่าย: "transfer", สลิป: slip.transRef },
+  const result = await applySlipCheck({
+    config: opts.config,
+    customerId: customer.id,
+    who: customer.name || customer.lineDisplayName || "ลูกค้า",
+    check,
+    source: "chat",
   });
-  await logAudit({
-    actor,
-    action: "send_receipt",
-    resourceType: "invoice",
-    resourceId: paid.id,
-    detail: { ลูกค้า: paid.customerName, ยอด: paid.total, วิธีส่ง: "บอทตรวจสลิป" },
-  });
-  const gotDeposit = (result.alreadyReceived || 0) > 0;
-  await sendTelegram(
-    formatBookingTelegram(gotDeposit ? "💰 รับยอดคงเหลือแล้ว (บอทตรวจสลิป ปิดบิล)" : "💰 รับชำระเงินแล้ว (บอทตรวจสลิป)", {
-      ลูกค้า: paid.customerName,
-      น้องแมว: paid.catName,
-      ยอดรอบนี้: `${result.settleAmount} บาท`,
-      รวมทั้งบิล: `${paid.total} บาท`,
-      แต้ม: String(paid.pointsEarned || 0),
-      บิล: paid.id,
-      ...slipLine(slip),
-    })
-  ).catch(() => null);
-  await rewardReferralOnFirstVisit(result.customer);
-  return { handled: true, messages: [await buildInvoiceReceiptFlex(paid, opts.config)] };
+  return { handled: true, messages: result.status === "review" ? [{ type: "text", text: WAIT_TEXT }] : result.cards };
 }
