@@ -20,6 +20,8 @@ export type GroupableBooking = {
   checkin?: string;
   checkout?: string;
   status?: string;
+  /** เวลาที่ลงนัด (ISO) — ใช้ดูว่าอาบน้ำถูกเพิ่มหลังออกบิลค่าห้องไปแล้วหรือไม่ */
+  createdAt?: string;
 };
 
 /** กุญแจจัดกลุ่ม — ลูกค้าคนเดียวกัน บริการเดียวกัน และช่วงเวลาตรงกันทุกช่อง */
@@ -59,11 +61,17 @@ export function groupCatNames(group: GroupableBooking[]) {
  * หรืออาบน้ำวันเดียวกัน (คนละเวลา) รวมเป็นบิลใบเดียว
  * ไม่งั้นน้องที่ต่อคืนไม่เท่ากันจะแตกเป็นหลายบิล แล้วหน้าประวัติดูเหมือนบิลซ้ำ
  */
-export function groupForBilling<T extends GroupableBooking>(list: T[]): T[][] {
+export function groupForBilling<T extends GroupableBooking>(
+  list: T[],
+  /** อาบก่อนกลับที่ต้องออกบิลแยก (ค่าห้องปิดบิลไปแล้ว) — ดู separateBathIds */
+  separate?: Set<string>
+): T[][] {
   const day = (s?: string) => (s || "").slice(0, 10);
   // อาบน้ำก่อนกลับ (อาบระหว่างพัก) = ส่วนหนึ่งของการเข้าพักครั้งนั้น → บิลใบเดียวกับค่าห้อง
+  // ยกเว้นตัวที่เพิ่มทีหลังตอนบิลค่าห้องจ่ายจบไปแล้ว → เป็นบิลอาบน้ำของตัวเอง (รวมตามวันแบบอาบน้ำปกติ)
   const inStay = new Map<string, T>();
   for (const b of list) {
+    if (separate?.has(b.id)) continue;
     const stay = stayForGroom(b, list);
     if (stay) inStay.set(b.id, stay);
   }
@@ -131,4 +139,52 @@ export function stayForGroom<T extends GroupableBooking>(b: T, list: T[]): T | u
       s.checkin.slice(0, 10) <= d &&
       d <= (s.checkout || s.checkin).slice(0, 10)
   );
+}
+
+/** บิลแบบย่อที่ใช้ตัดสินว่าอาบน้ำก่อนกลับต้องออกบิลแยกไหม */
+export type BathBillLike = {
+  bookingId?: string;
+  status?: string;
+  createdAt?: string;
+  deletedAt?: string;
+  items?: { kind?: string; qty?: number }[];
+};
+
+/**
+ * อาบก่อนกลับที่ "ออกบิลแยก" จากค่าห้อง
+ *
+ * ปกติอาบระหว่างพักรวมบิลเดียวกับค่าห้อง แต่ถ้าบิลค่าห้องจ่ายจบ (ปิดบิล) ไปแล้ว
+ * แล้วร้านเพิ่มอาบน้ำทีหลัง บิลเดิมแก้ไม่ได้ → อาบน้ำที่เพิ่มต้องออกบิลใหม่ของตัวเอง
+ * (เมื่อก่อนกดออกบิลจากนัดอาบน้ำ ระบบดึงไปรวมกับค่าห้องแล้วขึ้น "ชำระแล้ว" ออกบิลไม่ได้)
+ *
+ * นับว่าแยกเมื่อ:
+ * - นัดอาบน้ำนั้นมีบิลผูกของตัวเองอยู่แล้ว (บิลที่ไม่มีค่าห้อง) หรือ
+ * - บิลของการเข้าพักครั้งนั้นจ่ายจบหมดแล้ว (ไม่มีบิลค้าง) + นัดอาบน้ำถูกลงหลังบิลนั้นออก
+ *   + บิลเดิมมีรายการอาบน้ำไม่ครบจำนวนนัดอาบ (ถ้าครบแปลว่าพนักงานใส่ค่าอาบในบิลแล้ว)
+ */
+export function separateBathIds<T extends GroupableBooking>(list: T[], bills: BathBillLike[]): Set<string> {
+  const out = new Set<string>();
+  const live = bills.filter((i) => !i.deletedAt && i.bookingId);
+  // บิลที่ผูกกับนัดอาบน้ำเองและไม่มีค่าห้อง = บิลอาบน้ำแยก (บิลรวมค่าห้องผูกกับนัดไหนก็ยังนับรวม)
+  const ownBill = new Set(
+    live.filter((i) => !(i.items || []).some((it) => it.kind === "room")).map((i) => i.bookingId as string)
+  );
+  for (const group of groupForBilling(list)) {
+    const baths = group.filter((b) => b.service !== "room" && !!stayForGroom(b, list));
+    if (baths.length === 0) continue;
+    for (const b of baths) if (ownBill.has(b.id)) out.add(b.id);
+    const rest = baths.filter((b) => !out.has(b.id));
+    if (rest.length === 0) continue;
+    const ids = new Set(group.filter((b) => !out.has(b.id)).map((b) => b.id));
+    const stayBills = live.filter((i) => ids.has(i.bookingId as string));
+    if (stayBills.length === 0 || stayBills.some((i) => i.status !== "paid")) continue;
+    const billedAt = stayBills.map((i) => i.createdAt || "").sort().pop() || "";
+    const covered = stayBills.reduce(
+      (n, i) => n + (i.items || []).filter((it) => it.kind === "grooming").reduce((m, it) => m + (it.qty || 1), 0),
+      0
+    );
+    if (covered >= rest.length) continue;
+    for (const b of rest) if (billedAt && b.createdAt && b.createdAt > billedAt) out.add(b.id);
+  }
+  return out;
 }

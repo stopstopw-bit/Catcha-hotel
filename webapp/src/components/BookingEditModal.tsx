@@ -455,7 +455,10 @@ export function BookingEditModal({
           ? `เพิ่มอาบน้ำ ${bathAdded} ตัว · ${bathDate} ${bathTime}`
           : `เพิ่มอาบน้ำได้ ${bathAdded}/${bathCats.length} ตัว — ลองเพิ่มตัวที่เหลืออีกครั้ง`
       );
-      if (bathAdded > 0) lines.push("ถ้าออกบิลห้องพักไปแล้ว อย่าลืมเพิ่มค่าอาบน้ำในบิลนั้น");
+      if (bathAdded > 0)
+        lines.push(
+          "บิลห้องพักยังไม่ปิด → เพิ่มค่าอาบน้ำในบิลนั้น · ปิดบิลไปแล้ว → กด \"ออกบิล\" ที่การ์ดอาบน้ำ ได้บิลอาบน้ำแยก"
+        );
     }
     if (inv?.kind === "warn") {
       alert(`⚠️ ${inv.message}`);

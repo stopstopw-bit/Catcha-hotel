@@ -161,6 +161,8 @@ export async function GET(req: NextRequest) {
     const cat = customer?.cats.find((c) => c.name === b.catName);
     return {
       ...toBooking(b),
+      // เวลาที่ลงนัด — ใช้แยกอาบน้ำที่เพิ่มทีหลัง (หลังปิดบิลค่าห้องแล้ว) ออกเป็นบิลของตัวเอง
+      createdAt: b.createdAt,
       lineUserId: b.lineUserId,
       service: b.service,
       room: b.room,

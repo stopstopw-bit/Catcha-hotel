@@ -16,7 +16,7 @@ import { CancelToCreditButton } from "@/components/CancelToCreditButton";
 import { savedPopup, toast } from "@/components/Toast";
 import { Icon, type IconName } from "@/components/Icon";
 import { Avatar, EmptyState, MoreMenu, SearchField, Segmented, SectionLabel } from "@/components/ui";
-import { groupCatNames, groupForBilling } from "@/lib/booking-group";
+import { groupCatNames, groupForBilling, separateBathIds } from "@/lib/booking-group";
 import { catKey, guessBookingForBill, parseCatNames, unbilledBookingGroups } from "@/lib/bill-booking-match";
 import { formatThaiDateShort } from "@/lib/format-thai-date";
 import { bangkokToday } from "@/lib/bangkok-date";
@@ -147,6 +147,7 @@ type Booking = {
   autoOff?: string[];
   groomProgram?: string;
   transport?: BookingTransport;
+  createdAt?: string;
 };
 
 type CourseOffer = {
@@ -749,8 +750,10 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
     const bk = bookings.find((b) => b.id === bId);
     if (!bk) return;
     // กดปุ่ม "ออกบิล" จากตารางนัดส่งมาแค่ id เดียว — ดึงทั้งบ้านมาด้วย
-    // (กดจากนัดอาบน้ำก่อนกลับ ก็ได้บิลเดียวกับค่าห้อง)
-    const group = groupForBilling(bookings).find((g) => g.some((x) => x.id === bId));
+    // (กดจากนัดอาบน้ำก่อนกลับ ก็ได้บิลเดียวกับค่าห้อง — เว้นแต่บิลค่าห้องปิดไปแล้ว → บิลอาบน้ำแยก)
+    const group = groupForBilling(bookings, separateBathIds(bookings, invoices)).find((g) =>
+      g.some((x) => x.id === bId)
+    );
     // นัดห้องพัก ต้องรอ rooms โหลดก่อน ไม่งั้น match ราคาไม่เจอ → ยอด 0
     if ((group || [bk]).some((x) => x.service === "room") && rooms.length === 0) return;
     autoPicked.current = true;
@@ -793,7 +796,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
   // บิลของบ้านรวมผูกกับ "นัดตัวแรก" ตัวเดียว ถ้าตัดทั้งกลุ่มเมื่อเจอบิลที่จ่ายแล้ว
   // บ้านที่ออกบิลไปแค่บางตัว (พนักงานลบบางแถวออก) จะหายทั้งกลุ่ม อีกหลายตัวออกบิลไม่ได้เลย
   // จึงดูจาก "ชื่อน้องที่ถูกออกบิลไปแล้ว" แทน แล้วเหลือเฉพาะตัวที่ยังไม่ได้ออกบิล
-  const bookingGroups = unbilledBookingGroups(bookings, invoices)
+  const bookingGroups = unbilledBookingGroups(bookings, invoices, separateBathIds(bookings, invoices))
     // เรียงตามวันนัด ไม่ใช่วันที่กดจอง: วันนี้/ที่ผ่านมาแล้ว (ใกล้วันนี้ก่อน) ขึ้นบนสุด
     // เพราะเป็นนัดที่ต้องคิดเงินตอนนี้ ตามด้วยนัดล่วงหน้า (ใกล้สุดก่อน)
     .sort((a, b) => {
