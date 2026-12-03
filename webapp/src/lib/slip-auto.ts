@@ -15,6 +15,7 @@ import { logAudit } from "./audit-log";
 import { formatBookingTelegram, sendTelegram, sendTelegramPhotos } from "./telegram";
 import { rewardReferralOnFirstVisit } from "./referral-first-visit";
 import { signPayToken } from "./doc-share";
+import { getAppUrl } from "./app-url";
 
 /**
  * บอทรับสลิปในแชท LINE → ตรวจกับธนาคาร (EasySlip) → ลงบิล → ส่งการ์ดใบเสร็จ/ขอบคุณมัดจำให้ลูกค้า
@@ -37,12 +38,11 @@ export function slipAutoOn(config: SiteConfig) {
 
 /**
  * ลิงก์หน้าจ่ายเงินของบิล (มีปุ่มแนบสลิป) สำหรับปุ่ม "📎 โอนแล้ว แนบสลิป" บนการ์ด LINE
- * ไม่มีบิล / ปิดบอทตรวจสลิป / ไม่รู้โดเมนแอป = ไม่ใส่ปุ่ม
+ * ไม่มีบิล / ปิดบอทตรวจสลิป = ไม่ใส่ปุ่ม · โดเมนจาก getAppUrl() (ไม่ตั้ง env = catchahotel.com)
  */
 export function slipPayUrl(invoiceId: string | undefined | null, config: SiteConfig) {
-  const base = process.env.NEXT_PUBLIC_APP_URL || "";
-  if (!invoiceId || !base || !slipAutoOn(config)) return undefined;
-  return `${base}/app/pay/${invoiceId}?t=${signPayToken(invoiceId)}`;
+  if (!invoiceId || !slipAutoOn(config)) return undefined;
+  return `${getAppUrl()}/app/pay/${invoiceId}?t=${signPayToken(invoiceId)}`;
 }
 
 export type SlipData = {

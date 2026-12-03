@@ -31,6 +31,7 @@ import {
 } from "@/lib/customers-store";
 import { getPaymentConfig } from "@/lib/payment-config";
 import { getSiteConfig } from "@/lib/config-store";
+import { getAppUrl } from "@/lib/app-url";
 import { slipPayUrl } from "@/lib/slip-auto";
 import { isFeatureOn } from "@/lib/features";
 import {
@@ -410,7 +411,7 @@ export async function PATCH(req: NextRequest) {
   const inv = await getInvoice(id);
   if (!inv) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const base = process.env.NEXT_PUBLIC_APP_URL || "";
+  const base = getAppUrl();
     const payment = await getPaymentConfig();
 
   // วัน/เวลานัด (จากนัดที่ผูกกับบิล) — แสดงในการ์ดสรุป
