@@ -11,6 +11,8 @@ import { toast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { EmptyState, MoreMenu, SectionLabel, Segmented } from "@/components/ui";
 import { NumInput } from "@/components/NumInput";
+import { RevenueForecast } from "@/components/RevenueForecast";
+import { bangkokToday } from "@/lib/bangkok-date";
 
 type Record = {
   id: string;
@@ -105,6 +107,16 @@ export default function FinancePage() {
     const expense = counted.filter((r) => r.type === "expense").reduce((s, r) => s + r.amount, 0);
     return { income, expense, net: income - expense };
   }, [shown]);
+
+  /** เงินเข้าเดือนนี้ (ไม่ขึ้นกับช่วงที่เลือกดู) — ใช้เป็นฐานของการ์ดคาดการณ์รายได้ */
+  const thisMonth = bangkokToday();
+  const receivedThisMonth = useMemo(
+    () =>
+      records
+        .filter((r) => r.type === "income" && !r.excluded && r.date.slice(0, 7) === thisMonth.slice(0, 7))
+        .reduce((s, r) => s + r.amount, 0),
+    [records, thisMonth]
+  );
 
   const resetForm = () => {
     setForm({ ...EMPTY_FORM, date: TODAY() });
@@ -234,6 +246,8 @@ export default function FinancePage() {
           <ExportSheetsButton />
         </div>
       )}
+
+      <RevenueForecast received={receivedThisMonth} today={thisMonth} />
 
       <DateRangePicker
         className="mb-3"
