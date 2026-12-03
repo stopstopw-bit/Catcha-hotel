@@ -228,16 +228,21 @@ export async function draftAiChatReply(opts: {
   return { kind: "reply", text: reply, handoff, history, provider: out.provider };
 }
 
-/** ตอบกลับด้วย replyToken (ฟรี ไม่กินโควต้า push) — ข้อความธรรมดา ใช้เฉพาะตอบแชทที่ลูกค้าทักมา */
-export async function replyLineText(replyToken: string, text: string, token: string) {
-  if (!replyToken || !token) return false;
+/** ตอบกลับด้วย replyToken (ฟรี ไม่กินโควต้า push) — ใช้เฉพาะตอบข้อความที่ลูกค้าทักมา */
+export async function replyLine(replyToken: string, messages: object[], token: string) {
+  if (!replyToken || !token || !messages.length) return false;
   const res = await fetch("https://api.line.me/v2/bot/message/reply", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ replyToken, messages: [{ type: "text", text }] }),
+    body: JSON.stringify({ replyToken, messages: messages.slice(0, 5) }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
   return !!res?.ok;
+}
+
+/** ตอบเป็นข้อความธรรมดา (คุยในแชท = ข้อความได้ · ส่งอัตโนมัติอื่นยังเป็นการ์ด) */
+export async function replyLineText(replyToken: string, text: string, token: string) {
+  return replyLine(replyToken, [{ type: "text", text }], token);
 }
 
 /** สรุปบทสนทนาส่ง Telegram (ตัดให้สั้น) */

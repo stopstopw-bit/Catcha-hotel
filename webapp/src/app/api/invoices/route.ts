@@ -1,4 +1,4 @@
-import { buildReferralRewardCard } from "@/lib/notice-cards";
+import { rewardReferralOnFirstVisit } from "@/lib/referral-first-visit";
 import { signPayToken } from "@/lib/doc-share";
 import { NextRequest, NextResponse } from "next/server";
 import { BUSINESS } from "@/lib/business";
@@ -29,11 +29,9 @@ import {
   adjustDepositCredit,
   findCustomerForBooking,
 } from "@/lib/customers-store";
-import { issueCoupon, listCustomerCoupons } from "@/lib/coupons-store";
 import { getPaymentConfig } from "@/lib/payment-config";
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
-import { referralReward } from "@/lib/referral";
 import {
   pushLineMessage,
   buildPaymentFlex,
@@ -731,53 +729,8 @@ export async function PATCH(req: NextRequest) {
       )
     );
 
-    // ── ชวนเพื่อน: จ่ายคูปอง x2 (คนละใบ ตามที่ร้านตั้ง) เมื่อเพื่อน "มาใช้บริการครั้งแรก" ──
-    // (ตอนสมัครแค่บันทึก referredBy ไว้ ยังไม่จ่าย เพื่อกันปั๊มบัญชีปลอมรับคูปอง)
-    // ร้านปิด "ชวนเพื่อนรับคูปอง" (หรือปิดคูปองทั้งหมด) ในตั้งค่า = ไม่แจกคูปอง
-    const refCfg = customer?.referredBy ? await getSiteConfig() : null;
-    if (customer?.referredBy && isFeatureOn(refCfg, "referral")) {
-      try {
-        const reward = referralReward(refCfg);
-        const REWARD_TAG = "มาใช้บริการครั้งแรก";
-        const mine = await listCustomerCoupons(customer.id);
-        // ตั้งแต่ 2026-10-23 คูปองออกทันทีตอนสมัครด้วยโค้ด (reason มีคำว่า "เพื่อนแนะนำ") —
-        // ส่วนนี้เหลือไว้จ่ายให้คนที่สมัครผ่านลิงก์ก่อนหน้านั้นและยังไม่เคยได้
-        const alreadyRewarded = mine.some(
-          (c) => c.reason.includes(REWARD_TAG) || c.reason.includes("เพื่อนแนะนำ")
-        );
-        if (!alreadyRewarded) {
-          const referrer = await getCustomer(customer.referredBy);
-          if (referrer && referrer.id !== customer.id) {
-            await issueCoupon({
-              customerId: customer.id,
-              amount: reward.amount,
-              reason: `🎁 ${REWARD_TAG} (เพื่อนแนะนำ)`,
-              expiresInDays: reward.expiresInDays,
-            });
-            await issueCoupon({
-              customerId: referrer.id,
-              amount: reward.amount,
-              reason: `🎉 เพื่อนที่คุณชวน (${customer.name}) ${REWARD_TAG}แล้ว`,
-              expiresInDays: reward.expiresInDays,
-            });
-            if (referrer.lineUserId) {
-              await pushLineMessage(referrer.lineUserId, [
-                await buildReferralRewardCard("visit", reward, await getSiteConfig()),
-              ]);
-            }
-            await sendTelegram(
-              formatBookingTelegram(`🎁 ชวนเพื่อนสำเร็จ (จ่ายคูปอง ${reward.amount}฿ x2)`, {
-                คนชวน: referrer.name,
-                เพื่อนที่ชวนมา: customer.name,
-                เหตุ: "เพื่อนมาใช้บริการครั้งแรก",
-              })
-            );
-          }
-        }
-      } catch (e) {
-        console.error("referral reward on first visit failed:", e);
-      }
-    }
+    // ── ชวนเพื่อน: จ่ายคูปอง x2 เมื่อเพื่อน "มาใช้บริการครั้งแรก" (ใช้ร่วมกับบอทตรวจสลิป) ──
+    await rewardReferralOnFirstVisit(customer);
 
     return NextResponse.json({
       ok: true,
