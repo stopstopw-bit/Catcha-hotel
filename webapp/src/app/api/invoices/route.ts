@@ -31,6 +31,7 @@ import {
 } from "@/lib/customers-store";
 import { getPaymentConfig } from "@/lib/payment-config";
 import { getSiteConfig } from "@/lib/config-store";
+import { slipPayUrl } from "@/lib/slip-auto";
 import { isFeatureOn } from "@/lib/features";
 import {
   pushLineMessage,
@@ -79,7 +80,9 @@ function summaryFlexFromInvoice(
   billing: SiteConfig["billing"],
   payment: { bankName: string; accountNumber: string; accountName: string },
   scheduleText?: string,
-  cardStyle?: CardStyleConfig
+  cardStyle?: CardStyleConfig,
+  /** ปุ่ม "📎 โอนแล้ว แนบสลิป" (เปิดบอทตรวจสลิปอยู่) */
+  slipUrl?: string
 ) {
   const deposit = inv.deposit || 0;
   const remaining = Math.max(0, inv.total - deposit);
@@ -108,6 +111,7 @@ function summaryFlexFromInvoice(
     bankName: payment.bankName,
     accountNumber: payment.accountNumber,
     accountName: payment.accountName,
+    slipUrl,
   }, cardStyle);
 }
 import { sendTelegram, formatBookingTelegram } from "@/lib/telegram";
@@ -318,6 +322,8 @@ export async function POST(req: NextRequest) {
       accountName: payment.accountName,
       note: body.note ? String(body.note) : undefined,
       percentNote: body.percentNote ? String(body.percentNote) : undefined,
+      // ผูกกับบิล → มีปุ่ม "📎 โอนแล้ว แนบสลิป" (เปิดบอทตรวจสลิปอยู่)
+      slipUrl: body.invoiceId ? slipPayUrl(String(body.invoiceId), cfgDep) : undefined,
     }, cfgDep.cards?.depositRequest);
     if (preview) return NextResponse.json({ ok: true, preview: [depositFlex] });
 
@@ -419,7 +425,7 @@ export async function PATCH(req: NextRequest) {
     // ถ้ามีมัดจำแล้ว → ส่งการ์ด "ยอดคงเหลือ" (ยอดค้างจริง) ไม่ใช่ยอดเต็มซ้ำ
     if (deposit > 0) {
       const cfgRem = await getSiteConfig();
-      const remFlex = summaryFlexFromInvoice(inv, "remaining", cfgRem.billing, payment, scheduleText, cfgRem.cards?.billSummary);
+      const remFlex = summaryFlexFromInvoice(inv, "remaining", cfgRem.billing, payment, scheduleText, cfgRem.cards?.billSummary, slipPayUrl(inv.id, cfgRem));
       if (preview) return NextResponse.json({ ok: true, preview: [remFlex] });
       await pushLineMessage(inv.lineUserId, [remFlex]);
       await markInvoiceSent(id);
@@ -449,7 +455,7 @@ export async function PATCH(req: NextRequest) {
     }
     const mode = (body.mode as SummaryMode) || "booking";
     const cfgSum = await getSiteConfig();
-    const summaryFlex = summaryFlexFromInvoice(inv, mode, cfgSum.billing, payment, scheduleText, cfgSum.cards?.billSummary);
+    const summaryFlex = summaryFlexFromInvoice(inv, mode, cfgSum.billing, payment, scheduleText, cfgSum.cards?.billSummary, slipPayUrl(inv.id, cfgSum));
     if (preview) return NextResponse.json({ ok: true, preview: [summaryFlex] });
     await pushLineMessage(inv.lineUserId, [summaryFlex]);
     await markInvoiceSent(id);

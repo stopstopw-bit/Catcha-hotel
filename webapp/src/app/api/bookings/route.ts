@@ -62,6 +62,7 @@ import {
   copyBookingDocsToCustomer,
 } from "@/lib/customers-store";
 import { getSiteConfig } from "@/lib/config-store";
+import { slipPayUrl } from "@/lib/slip-auto";
 import { getLineCredentials } from "@/lib/line-config";
 import { cleanTransport, hasTransport, transportLabel } from "@/lib/transport";
 import { cleanRoomSegments } from "@/lib/room-segments";
@@ -915,6 +916,7 @@ function groomInfoCardFor(
               bankName: payment.bankName,
               accountNumber: payment.accountNumber,
               accountName: payment.accountName,
+              slipUrl: slipPayUrl(inv.id, cfg),
             }, cfg.cards?.billSummary)
           );
         }
@@ -1075,6 +1077,9 @@ function groomInfoCardFor(
             }
           }
           const payment = await getPaymentConfig();
+          // ปุ่ม "📎 โอนแล้ว แนบสลิป" — เฉพาะเมื่อมัดจำผูกกับบิลค้าง (เครดิตล่วงหน้าไม่มีบิลให้จ่าย)
+          const slipInv = await findOpenInvoiceForBooking(b.id).catch(() => undefined);
+          const depSlipUrl = slipInv && slipInv.status !== "paid" ? slipPayUrl(slipInv.id, cfg) : undefined;
           // ไปกับเรื่องขอข้อมูลอื่นได้ — มีเรื่องอื่นด้วยจะกลายเป็นกล่องยอดมัดจำ + ปุ่มคัดลอกเลขบัญชีในการ์ดรวม
           addIntake({
             kind: "deposit",
@@ -1083,6 +1088,7 @@ function groomInfoCardFor(
               bankName: payment.bankName,
               accountNumber: payment.accountNumber,
               accountName: payment.accountName,
+              slipUrl: depSlipUrl,
             },
             card: buildDepositRequestFlex({
               title: cfg.messages.depositRequestTitle,
@@ -1096,6 +1102,7 @@ function groomInfoCardFor(
               bankName: payment.bankName,
               accountNumber: payment.accountNumber,
               accountName: payment.accountName,
+              slipUrl: depSlipUrl,
             }, cfg.cards?.depositRequest),
           });
         }
@@ -1127,6 +1134,7 @@ function groomInfoCardFor(
               bankName: payment.bankName,
               accountNumber: payment.accountNumber,
               accountName: payment.accountName,
+              slipUrl: slipPayUrl(inv.id, cfg),
               // ชุดเดียวกันมี "สรุปการจอง" แล้ว → การ์ดนี้บอกแค่ยอด ไม่ไล่รายการซ้ำอีกรอบ
               hideItems: parts.includes("summary"),
             }, cfg.cards?.billSummary)

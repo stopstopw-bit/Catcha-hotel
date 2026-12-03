@@ -8,8 +8,6 @@ import { getSiteConfig } from "@/lib/config-store";
 import { applySlipCheck, slipAutoOn, verifySlipImage } from "@/lib/slip-auto";
 import { pushLineMessage } from "@/lib/line";
 import { rateLimit } from "@/lib/rate-limit";
-import { uploadDataUrlToStorage } from "@/lib/supabase/storage";
-import { randomUUID } from "crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,11 +109,8 @@ export async function POST(req: NextRequest) {
     check,
     preferInvoiceId: inv.id,
     source: "pay_page",
-    // รูปสลิปให้พนักงานดูใน Telegram — อัปเฉพาะตอนที่ต้องตรวจเอง
-    slipImageUrl: async () => {
-      const url = await uploadDataUrlToStorage(`slips/${inv.id}-${randomUUID().slice(0, 8)}`, image);
-      return url.startsWith("http") ? url : undefined;
-    },
+    // รูปสลิปส่งเข้า Telegram ต่อท้ายสรุปทุกครั้ง
+    slipImage: image,
   });
   if (result.status !== "review" && inv.lineUserId) {
     await pushLineMessage(inv.lineUserId, result.cards).catch(() => null);

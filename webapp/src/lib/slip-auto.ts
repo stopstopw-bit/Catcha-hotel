@@ -2,17 +2,19 @@ import type { SiteConfig } from "./config-types";
 import { findCustomerByLine } from "./customers-store";
 import { incomeForInvoice } from "./finance-store";
 import {
+  getInvoice,
   listInvoices,
   markInvoicePaid,
   receiveInvoiceDeposit,
   type InvoiceRecord,
 } from "./invoices-store";
-import { buildInvoiceReceiptFlex } from "./receipt-card";
+import { buildInvoiceDepositReceiptFlex, buildInvoiceReceiptFlex } from "./receipt-card";
 import { buildDepositThanksFlex } from "./line";
 import { renderTemplate } from "./messages";
 import { logAudit } from "./audit-log";
-import { formatBookingTelegram, sendTelegram, sendTelegramPhoto } from "./telegram";
+import { formatBookingTelegram, sendTelegram, sendTelegramPhotos } from "./telegram";
 import { rewardReferralOnFirstVisit } from "./referral-first-visit";
+import { signPayToken } from "./doc-share";
 
 /**
  * บอทรับสลิปในแชท LINE → ตรวจกับธนาคาร (EasySlip) → ลงบิล → ส่งการ์ดใบเสร็จ/ขอบคุณมัดจำให้ลูกค้า
@@ -31,6 +33,16 @@ export function slipAutoReady() {
 
 export function slipAutoOn(config: SiteConfig) {
   return slipAutoReady() && config.automation?.slipAutoEnabled !== false;
+}
+
+/**
+ * ลิงก์หน้าจ่ายเงินของบิล (มีปุ่มแนบสลิป) สำหรับปุ่ม "📎 โอนแล้ว แนบสลิป" บนการ์ด LINE
+ * ไม่มีบิล / ปิดบอทตรวจสลิป / ไม่รู้โดเมนแอป = ไม่ใส่ปุ่ม
+ */
+export function slipPayUrl(invoiceId: string | undefined | null, config: SiteConfig) {
+  const base = process.env.NEXT_PUBLIC_APP_URL || "";
+  if (!invoiceId || !base || !slipAutoOn(config)) return undefined;
+  return `${base}/app/pay/${invoiceId}?t=${signPayToken(invoiceId)}`;
 }
 
 export type SlipData = {
@@ -200,24 +212,27 @@ export async function applySlipCheck(opts: {
   preferInvoiceId?: string;
   /** แนบมาจากไหน — โชว์ใน Telegram */
   source: "chat" | "pay_page";
-  /** อัปรูปสลิปแล้วคืน URL (หน้าจ่ายเงิน) — เรียกเฉพาะตอนต้องให้พนักงานดูใน Telegram */
-  slipImageUrl?: () => Promise<string | undefined>;
+  /** รูปสลิป (data URL) — ส่งเข้า Telegram ต่อท้ายสรุปทุกครั้ง ให้พนักงานเห็นสลิปจริง */
+  slipImage?: string;
 }): Promise<SlipResult> {
   const { config, check } = opts;
   const via = opts.source === "chat" ? "แชท LINE" : "หน้าจ่ายเงิน";
-  const staff = async (title: string, extra: Record<string, string>) => {
-    const text = formatBookingTelegram(title, {
-      ลูกค้า: esc(opts.who),
-      แนบมาทาง: via,
-      ...extra,
-      ทำต่อ: opts.source === "chat" ? "เปิดแชท LINE OA ดูสลิป แล้วกดรับเงินในหลังร้านเอง" : "ดูรูปสลิป แล้วกดรับเงินในหลังร้านเอง",
-    });
-    const url = opts.slipImageUrl ? await opts.slipImageUrl().catch(() => undefined) : undefined;
-    if (url) {
-      const sent = await sendTelegramPhoto(url, text).catch(() => ({ ok: false }));
-      if (sent.ok) return;
-    }
+  /** สรุป (ข้อความ HTML) แล้วตามด้วยรูปสลิป — รูปส่งไม่ได้ก็ยังได้สรุป */
+  const notify = async (text: string) => {
     await sendTelegram(text).catch(() => null);
+    if (opts.slipImage) {
+      await sendTelegramPhotos([opts.slipImage], `🧾 สลิปจาก ${opts.who} (${via})`).catch(() => null);
+    }
+  };
+  const staff = async (title: string, extra: Record<string, string>) => {
+    await notify(
+      formatBookingTelegram(title, {
+        ลูกค้า: esc(opts.who),
+        แนบมาทาง: via,
+        ...extra,
+        ทำต่อ: "ดูรูปสลิปด้านล่าง แล้วกดรับเงินในหลังร้านเอง",
+      })
+    );
   };
   const review = async (title: string, extra: Record<string, string>, reason: string): Promise<SlipResult> => {
     await staff(title, extra);
@@ -262,8 +277,8 @@ export async function applySlipCheck(opts: {
       resourceId: match.inv.id,
       detail: { ลูกค้า: match.inv.customerName, มัดจำ: res.deposit, คงเหลือ: res.remaining, สลิป: slip.transRef, ส่งการ์ดขอบคุณ: "ส่ง (บอท)" },
     });
-    await sendTelegram(
-      formatBookingTelegram("💰 รับมัดจำแล้ว (บอทตรวจสลิป)", {
+    await notify(
+      formatBookingTelegram("💰 รับมัดจำแล้ว (บอทตรวจสลิป) — ส่งใบเสร็จมัดจำให้ลูกค้าแล้ว", {
         ลูกค้า: match.inv.customerName,
         น้องแมว: match.inv.catName,
         มัดจำ: `${res.deposit} บาท`,
@@ -272,12 +287,14 @@ export async function applySlipCheck(opts: {
         แนบมาทาง: via,
         ...slipLine(slip),
       })
-    ).catch(() => null);
+    );
     const msgs = config.messages;
+    const fresh = (await getInvoice(match.inv.id)) || match.inv;
     return {
       status: "deposit",
       invoiceId: match.inv.id,
       cards: [
+        buildInvoiceDepositReceiptFlex(fresh, config, { paid: res.deposit, remaining: res.remaining }),
         buildDepositThanksFlex(
           {
             title: msgs.depositThanksTitle,
@@ -315,8 +332,10 @@ export async function applySlipCheck(opts: {
     detail: { ลูกค้า: paid.customerName, ยอด: paid.total, วิธีส่ง: "บอทตรวจสลิป" },
   });
   const gotDeposit = (result.alreadyReceived || 0) > 0;
-  await sendTelegram(
-    formatBookingTelegram(gotDeposit ? "💰 รับยอดคงเหลือแล้ว (บอทตรวจสลิป ปิดบิล)" : "💰 รับชำระเงินแล้ว (บอทตรวจสลิป)", {
+  await notify(
+    formatBookingTelegram(
+      gotDeposit ? "💰 รับยอดคงเหลือแล้ว (บอทตรวจสลิป ปิดบิล) — ส่งใบเสร็จให้ลูกค้าแล้ว" : "💰 รับชำระเงินแล้ว (บอทตรวจสลิป) — ส่งใบเสร็จให้ลูกค้าแล้ว",
+      {
       ลูกค้า: paid.customerName,
       น้องแมว: paid.catName,
       ยอดรอบนี้: `${result.settleAmount} บาท`,
@@ -325,8 +344,9 @@ export async function applySlipCheck(opts: {
       บิล: paid.id,
       แนบมาทาง: via,
       ...slipLine(slip),
-    })
-  ).catch(() => null);
+      }
+    )
+  );
   await rewardReferralOnFirstVisit(result.customer);
   return { status: "paid", invoiceId: paid.id, cards: [await buildInvoiceReceiptFlex(paid, config)] };
 }
@@ -370,6 +390,7 @@ export async function handleSlipImage(opts: {
     who: customer.name || customer.lineDisplayName || "ลูกค้า",
     check,
     source: "chat",
+    slipImage: `data:${img.type.split(";")[0]};base64,${Buffer.from(img.data).toString("base64")}`,
   });
   return { handled: true, messages: result.status === "review" ? [{ type: "text", text: WAIT_TEXT }] : result.cards };
 }
