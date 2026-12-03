@@ -2629,6 +2629,20 @@ function AutomationTab({
 
       <div className="rounded-catcha-sm border border-catcha-line p-3">
         <Toggle
+          label="ลูกค้าส่งสลิปในแชท → ตรวจกับธนาคาร ลงบิล + ส่งใบเสร็จเอง"
+          checked={form.slipAutoEnabled !== false}
+          onChange={(v) => set({ slipAutoEnabled: v })}
+        />
+        <p className="mt-1 text-[10px] text-brown-soft">
+          ทำเองเฉพาะสลิปจริงที่เข้าบัญชีร้าน และยอดตรงกับบิลค้างของลูกค้าคนนั้นพอดี (ยอดคงเหลือ = ปิดบิล + ใบเสร็จ ·
+          ยอดมัดจำ = รับมัดจำ + การ์ดขอบคุณ) · ยอดไม่ตรง/สลิปซ้ำ/ตรวจไม่ผ่าน → แจ้ง Telegram ไม่ลงอะไร
+          <br />
+          ต้องใส่ EASYSLIP_API_KEY ใน Vercel ก่อน และเพิ่มบัญชีรับเงินของร้านไว้ใน EasySlip (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง)
+        </p>
+      </div>
+
+      <div className="rounded-catcha-sm border border-catcha-line p-3">
+        <Toggle
           label="ขอรีวิวอัตโนมัติ หลังเช็คเอาท์ (ห้องพัก)"
           checked={form.reviewRequestEnabled}
           onChange={(v) => set({ reviewRequestEnabled: v })}
