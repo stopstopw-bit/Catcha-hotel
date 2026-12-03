@@ -58,6 +58,8 @@ export type PendingBillRow = {
   outstanding: number;
   /** ค้างมาจากเดือนก่อน */
   carried: boolean;
+  /** เงินที่ลูกค้าจ่ายเข้ามาแล้ว (มัดจำ/บางส่วน) — มากกว่า 0 = รอเก็บส่วนที่เหลือ */
+  paid: number;
 };
 
 export type UnbilledRow = {
@@ -76,6 +78,10 @@ export type RevenueForecast = {
   received: number;
   pending: number;
   pendingBills: PendingBillRow[];
+  /** ส่วนที่เหลือของบิลที่จ่ายมัดจำ/บางส่วนแล้ว */
+  balanceDue: number;
+  /** บิลที่ยังไม่ได้จ่ายเลย (รวมบิลที่รอมัดจำ) */
+  unpaidDue: number;
   unbilled: number;
   unbilledRows: UnbilledRow[];
   total: number;
@@ -142,7 +148,8 @@ export function forecastMonth(input: {
   const pendingBills: PendingBillRow[] = [];
   for (const inv of input.invoices) {
     if (inv.status === "paid") continue;
-    const outstanding = Math.max(0, (Number(inv.total) || 0) - Math.max(0, inv.moneyIn || 0));
+    const paid = Math.max(0, inv.moneyIn || 0);
+    const outstanding = Math.max(0, (Number(inv.total) || 0) - paid);
     if (outstanding <= 0) continue;
     const bk = (inv.bookingId && byId.get(inv.bookingId)) || guessBookingForBill(inv, input.bookings);
     const due = (bk ? bk.checkout || bk.date || bk.checkin : "") || bangkokDateOf(inv.createdAt) || input.today;
@@ -154,6 +161,7 @@ export function forecastMonth(input: {
       due: due.slice(0, 10),
       outstanding,
       carried: due.slice(0, 10) < from,
+      paid,
     });
   }
   pendingBills.sort((a, b) => a.due.localeCompare(b.due));
@@ -188,6 +196,8 @@ export function forecastMonth(input: {
     received: input.received,
     pending,
     pendingBills,
+    balanceDue: pendingBills.filter((b) => b.paid > 0).reduce((s, r) => s + r.outstanding, 0),
+    unpaidDue: pendingBills.filter((b) => b.paid <= 0).reduce((s, r) => s + r.outstanding, 0),
     unbilled,
     unbilledRows,
     total: input.received + pending + unbilled,
