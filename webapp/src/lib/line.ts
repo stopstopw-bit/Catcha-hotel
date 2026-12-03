@@ -702,6 +702,16 @@ export function buildPromoFlex(data: {
   };
 }
 
+/** ปุ่ม "โอนแล้ว แนบสลิป" → หน้าจ่ายเงินของบิล (มีเฉพาะเมื่อเปิดบอทตรวจสลิป — ดู slip-auto.ts slipPayUrl) */
+function slipButton(url: string, label?: string) {
+  return {
+    type: "button",
+    style: "secondary",
+    height: "sm",
+    action: { type: "uri", label: (label || "📎 โอนแล้ว แนบสลิป").slice(0, 40), uri: url },
+  };
+}
+
 export function buildPaymentFlex(data: {
   invoiceId: string;
   customerName: string;
@@ -878,6 +888,8 @@ export function buildBillSummaryFlex(data: {
   accountName?: string;
   /** ไม่แสดงรายการ — ใช้เมื่อส่งคู่กับการ์ด "สรุปการจอง" ในชุดเดียวกัน (ลูกค้าเห็นรายการแล้ว ไม่ต้องซ้ำ) */
   hideItems?: boolean;
+  /** ลิงก์หน้าจ่ายเงิน (แนบสลิป) — มีเมื่อเปิดบอทตรวจสลิป */
+  slipUrl?: string;
 }, style?: CardStyleConfig) {
   const st = style || {};
   const show = (k: string) => st.show?.[k] !== false;
@@ -1203,7 +1215,9 @@ export function buildBillSummaryFlex(data: {
             clipboardText: data.accountNumber || "",
           },
         },
+        ...(data.slipUrl ? [slipButton(data.slipUrl, t("slipButton", ""))] : []),
       ],
+      spacing: "sm",
     };
   }
 
@@ -1244,6 +1258,8 @@ export function buildPrestayFlex(data: {
     bankName: string;
     accountNumber: string;
     accountName: string;
+    /** ลิงก์หน้าจ่ายเงิน (แนบสลิป) — มีเมื่อเปิดบอทตรวจสลิป */
+    slipUrl?: string;
   };
 }, style?: CardStyleConfig) {
   const show = (k: string) => style?.show?.[k] !== false;
@@ -1625,6 +1641,7 @@ export function buildPrestayFlex(data: {
         clipboardText: data.balance.accountNumber,
       },
     });
+    if (data.balance.slipUrl) footer.push(slipButton(data.balance.slipUrl, t("slipButton", "")));
   }
   if (footer.length) {
     bubble.footer = {
@@ -1908,6 +1925,8 @@ export type IntakeDeposit = {
   bankName: string;
   accountNumber: string;
   accountName: string;
+  /** ลิงก์หน้าจ่ายเงิน (แนบสลิป) — มีเมื่อมีบิลค้าง + เปิดบอทตรวจสลิป */
+  slipUrl?: string;
 };
 
 export function buildIntakeFlex(data: {
@@ -2049,6 +2068,7 @@ export function buildIntakeFlex(data: {
       height: "sm",
       action: { type: "clipboard", label: t("copyButton").slice(0, 40), clipboardText: data.deposit.accountNumber },
     });
+    if (data.deposit.slipUrl) footer.push(slipButton(data.deposit.slipUrl));
   }
   const bubble: Record<string, unknown> = {
     type: "bubble",
@@ -2204,6 +2224,8 @@ export function buildDepositRequestFlex(data: {
   accountName: string;
   note?: string;
   percentNote?: string;
+  /** ลิงก์หน้าจ่ายเงิน (แนบสลิป) — มีเมื่อมีบิลค้าง + เปิดบอทตรวจสลิป */
+  slipUrl?: string;
 }, style?: CardStyleConfig) {
   const st = style || {};
   const show = (k: string) => st.show?.[k] !== false;
@@ -2288,7 +2310,9 @@ export function buildDepositRequestFlex(data: {
               clipboardText: data.accountNumber,
             },
           },
+          ...(data.slipUrl ? [slipButton(data.slipUrl, t("slipButton", ""))] : []),
         ],
+        spacing: "sm",
       },
     },
   };
@@ -2570,6 +2594,8 @@ export function buildReceiptFlex(data: {
    * ร้านปิดได้ใน /admin/cards (ใบเสร็จ › สรุปคอร์สคงเหลือ)
    */
   courses?: { name: string; left: number; total: number; unitLabel: string; usedNow?: number }[];
+  /** ใบเสร็จรับเงินมัดจำ (บิลยังไม่ปิด) — โชว์ยอดมัดจำที่รับ + ยอดคงเหลือ แทน "ชำระแล้ว" ทั้งบิล */
+  deposit?: { paid: number; remaining: number };
 }, style?: CardStyleConfig) {
   const st = style || {};
   const show = (k: string) => st.show?.[k] !== false;
@@ -2598,7 +2624,7 @@ export function buildReceiptFlex(data: {
       backgroundColor: st.headerColor || "#C4956A",
       paddingAll: "18px",
       contents: [
-        { type: "text", text: t("headerTitle", "🧾 ใบเสร็จรับเงิน"), color: st.headerTextColor || "#FFFFFF", weight: "bold", size: st.titleSize || "lg" },
+        { type: "text", text: data.deposit ? t("depositHeaderTitle", "🧾 ใบเสร็จรับเงินมัดจำ") : t("headerTitle", "🧾 ใบเสร็จรับเงิน"), color: st.headerTextColor || "#FFFFFF", weight: "bold", size: st.titleSize || "lg" },
         ...(data.shopName
           ? [{ type: "text", text: data.shopName, color: st.headerTextColor || "#FFFFFF", size: "xs", margin: "xs" }]
           : []),
@@ -2647,10 +2673,16 @@ export function buildReceiptFlex(data: {
           cornerRadius: "12px",
           spacing: "xs",
           contents: [
-            { type: "text", text: t("paidLabel", "ชำระแล้ว"), size: "sm", color: "#A2907E", align: "center" },
             {
               type: "text",
-              text: `${data.total.toLocaleString()} บาท`,
+              text: data.deposit ? t("depositPaidLabel", "รับมัดจำแล้ว") : t("paidLabel", "ชำระแล้ว"),
+              size: "sm",
+              color: "#A2907E",
+              align: "center",
+            },
+            {
+              type: "text",
+              text: `${(data.deposit ? data.deposit.paid : data.total).toLocaleString()} บาท`,
               weight: "bold",
               size: "3xl",
               color: st.accentColor || "#4A7348",
@@ -2663,6 +2695,20 @@ export function buildReceiptFlex(data: {
               color: "#A2907E",
               align: "center",
             },
+            ...(data.deposit
+              ? [
+                  {
+                    type: "text",
+                    text: `ยอดรวมบิล ${data.total.toLocaleString()} บาท · คงเหลือ ${data.deposit.remaining.toLocaleString()} บาท`,
+                    size: "xs",
+                    weight: "bold",
+                    color: "#5C4033",
+                    align: "center",
+                    margin: "sm",
+                    wrap: true,
+                  },
+                ]
+              : []),
             // ใช้โปร/คูปองลดไป → บอกไว้ในใบเสร็จด้วยว่าลดเท่าไหร่ จากโปรอะไร
             ...(data.discount && data.discount > 0
               ? [
@@ -2821,7 +2867,9 @@ export function buildReceiptFlex(data: {
 
   return {
     type: "flex",
-    altText: `ใบเสร็จ ${data.total} บาท${data.shopName ? ` — ${data.shopName}` : ""}`,
+    altText: data.deposit
+      ? `ใบเสร็จรับเงินมัดจำ ${data.deposit.paid} บาท${data.shopName ? ` — ${data.shopName}` : ""}`
+      : `ใบเสร็จ ${data.total} บาท${data.shopName ? ` — ${data.shopName}` : ""}`,
     contents: bubble,
   };
 }

@@ -46,3 +46,31 @@ export async function buildInvoiceReceiptFlex(inv: InvoiceRecord, cfg: SiteConfi
     cfg.cards?.receipt
   );
 }
+
+/**
+ * ใบเสร็จรับเงินมัดจำ — บิลยังไม่ปิด รับแค่มัดจำ (บอทตรวจสลิปส่งให้ตอนสลิปตรงยอดมัดจำ)
+ * โชว์รายการในบิล + มัดจำที่รับ + ยอดคงเหลือ
+ */
+export function buildInvoiceDepositReceiptFlex(
+  inv: InvoiceRecord,
+  cfg: SiteConfig,
+  deposit: { paid: number; remaining: number }
+) {
+  return buildReceiptFlex(
+    {
+      invoiceId: inv.id,
+      customerName: inv.customerName,
+      catName: invoiceCatNames(inv),
+      total: inv.total,
+      discount: inv.discount,
+      promoLabel: inv.promoLabel,
+      pointsEarned: 0,
+      shopName: cfg.business.name,
+      items: (inv.items || []).map((it) => ({ label: it.label, amount: it.amount })),
+      courses: [],
+      paymentMethod: "โอนเงิน",
+      deposit,
+    },
+    cfg.cards?.receipt
+  );
+}

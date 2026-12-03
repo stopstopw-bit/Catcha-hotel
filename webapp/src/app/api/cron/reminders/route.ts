@@ -3,6 +3,7 @@ import { listBookings, updateBooking } from "@/lib/bookings-store";
 import { autoMuted } from "@/lib/auto-messages";
 import { listInvoices } from "@/lib/invoices-store";
 import { getSiteConfig } from "@/lib/config-store";
+import { slipPayUrl } from "@/lib/slip-auto";
 import { cardOn, cardsOff, isFeatureOn } from "@/lib/features";
 import { buildBookingConfirmFlex } from "@/lib/booking-line-card";
 import {
@@ -516,6 +517,7 @@ export async function GET(req: NextRequest) {
             bankName: cfg.payment.bankName,
             accountNumber: cfg.payment.accountNumber,
             accountName: cfg.payment.accountName,
+            slipUrl: slipPayUrl(inv.id, cfg),
           };
         }
       }
