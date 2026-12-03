@@ -15,7 +15,7 @@ import { InvoiceActionButtons } from "@/components/InvoiceActionButtons";
 import { bookingOnDate } from "@/lib/booking-customer-match";
 import { toast } from "@/components/Toast";
 import { PreviewSendModal } from "@/components/PreviewSendModal";
-import { bookingGroupKey, groupBookings, stayForGroom } from "@/lib/booking-group";
+import { bookingGroupKey, groupBookings, separateBathIds, stayForGroom, type BathBillLike } from "@/lib/booking-group";
 import {
   attachClosures,
   buildRoomBoard,
@@ -58,6 +58,7 @@ type CalendarDay = EditableBooking & {
   consentSignature?: string;
   arrivalTime?: string;
   pickupTime?: string;
+  createdAt?: string;
 };
 
 // ชื่อลูกค้า/ชื่อน้องบนการ์ดนัด — กดแล้วเปิดหน้าข้อมูลลูกค้า (ไม่มี customerId = ข้อความธรรมดา)
@@ -1123,6 +1124,11 @@ export function BookingCalendar() {
   const [view, setView] = useState<"month" | "week" | "day" | "rooms">("month");
 
   const liveBookings = useMemo(() => bookings.filter((b) => b.status !== "cancelled"), [bookings]);
+  // อาบก่อนกลับที่เพิ่มหลังบิลค่าห้องปิดไปแล้ว → ออกบิลอาบน้ำแยก
+  const sepBaths = useMemo(
+    () => separateBathIds(liveBookings, billList as BathBillLike[]),
+    [liveBookings, billList]
+  );
   const managing = useMemo(() => {
     if (!managingIds) return null;
     const ids = new Set(managingIds);
@@ -2454,6 +2460,8 @@ export function BookingCalendar() {
               // (เมื่อก่อนการ์ดอาบน้ำวันออกยังขึ้น "รอยืนยัน" + ปุ่มยืนยัน/ออกบิล ทั้งที่ยืนยันและออกบิลรวมไปแล้ว)
               const hostStay = b.service === "room" ? undefined : stayForGroom(b, liveBookings);
               const inStayBath = !!hostStay && group.every((x) => !!stayForGroom(x, liveBookings));
+              // บิลค่าห้องปิดไปแล้วตอนเพิ่มอาบน้ำนี้ → ปุ่มบิลเป็นของนัดอาบน้ำเอง (ออกบิลแยก)
+              const billSeparately = inStayBath && group.some((x) => sepBaths.has(x.id));
               const statusOf = (x: CalendarDay) => (inStayBath ? stayForGroom(x, liveBookings) || x : x);
               // ฝั่งการ์ดเข้าพัก: แถวอาบก่อนกลับของน้องในบ้านนี้ — ยืนยัน/พร้อมกลับ/ปิดงานไปพร้อมกัน
               const bathRows =
@@ -2626,7 +2634,9 @@ export function BookingCalendar() {
                       return stayForGroom(b, liveBookings) ? (
                         <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-latte-deep">
                           <Icon name="bed" size={12} />
-                          อาบก่อนกลับ · อยู่ในการเข้าพัก (บิลรวมกับค่าห้อง)
+                          {group.some((x) => sepBaths.has(x.id))
+                            ? "อาบก่อนกลับ · อยู่ในการเข้าพัก (บิลค่าห้องปิดแล้ว → ออกบิลอาบน้ำแยก)"
+                            : "อาบก่อนกลับ · อยู่ในการเข้าพัก (บิลรวมกับค่าห้อง)"}
                         </p>
                       ) : null;
                     })()}
@@ -2795,7 +2805,7 @@ export function BookingCalendar() {
                     <span className="flex-1" />
                   )}
                   <BillButton
-                    bookingId={inStayBath && hostStay ? hostStay.id : b.id}
+                    bookingId={inStayBath && hostStay && !billSeparately ? hostStay.id : b.id}
                     onPaidState={(paid) =>
                       setPaidCases((prev) =>
                         prev[b.id] === paid ? prev : { ...prev, [b.id]: paid }
