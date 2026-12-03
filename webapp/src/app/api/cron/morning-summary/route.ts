@@ -7,6 +7,7 @@ import { listBookings } from "@/lib/bookings-store";
 import { listCustomers } from "@/lib/customers-store";
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
+import { easySlipQuotaAlert } from "@/lib/slip-auto";
 import { BUSINESS } from "@/lib/business";
 import { bookingIntakeAnswers, formatIntakeTelegram, intakeBookingsForDate } from "@/lib/intake-answers";
 
@@ -28,6 +29,9 @@ export async function GET(req: NextRequest) {
     });
     if (transport) await sendTelegram(transport);
     const intake = await sendIntakeAnswers(today).catch(() => 0);
+    // แพ็กเกจ EasySlip ใกล้หมด/หมดแล้ว → เตือนทุกเช้าจนกว่าจะเติม
+    const slipAlert = await easySlipQuotaAlert(await getSiteConfig()).catch(() => null);
+    if (slipAlert) await sendTelegram(slipAlert);
     return NextResponse.json({ ok: res.ok, today, intake });
   } catch (e) {
     return NextResponse.json(
