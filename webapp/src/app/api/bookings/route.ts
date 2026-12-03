@@ -62,6 +62,7 @@ import {
   copyBookingDocsToCustomer,
 } from "@/lib/customers-store";
 import { getSiteConfig } from "@/lib/config-store";
+import { getAppUrl } from "@/lib/app-url";
 import { slipPayUrl } from "@/lib/slip-auto";
 import { getLineCredentials } from "@/lib/line-config";
 import { cleanTransport, hasTransport, transportLabel } from "@/lib/transport";
@@ -306,7 +307,7 @@ export async function POST(req: NextRequest) {
     ...(roomTimes.pickupTime ? { pickupTime: roomTimes.pickupTime } : {}),
   });
 
-  const base = process.env.NEXT_PUBLIC_APP_URL || "";
+  const base = getAppUrl();
   const icsUrl = `${base}/api/calendar/${booking.id}`;
 
   sendTelegramLater(

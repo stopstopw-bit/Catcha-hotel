@@ -1,4 +1,5 @@
 import { createCalendarEvent } from "./calendar";
+import { getAppUrl } from "./app-url";
 import { addBooking, getBooking, listBookings, updateBooking } from "./bookings-store";
 import {
   customerSummary,
@@ -275,7 +276,7 @@ export async function sendBookingConfirmFromTelegram(query: string) {
   }
 
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-  const base = process.env.NEXT_PUBLIC_APP_URL || "";
+  const base = getAppUrl();
   const confirmUrl = liffId
     ? `https://liff.line.me/${liffId}?id=${b.id}`
     : `${base}/app/bookings`;

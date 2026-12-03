@@ -15,6 +15,7 @@ import { logAudit } from "./audit-log";
 import { formatBookingTelegram, sendTelegram, sendTelegramPhotos } from "./telegram";
 import { rewardReferralOnFirstVisit } from "./referral-first-visit";
 import { signPayToken } from "./doc-share";
+import { getAppUrl } from "./app-url";
 
 /**
  * บอทรับสลิปในแชท LINE → ตรวจกับธนาคาร (EasySlip) → ลงบิล → ส่งการ์ดใบเสร็จ/ขอบคุณมัดจำให้ลูกค้า
@@ -37,12 +38,11 @@ export function slipAutoOn(config: SiteConfig) {
 
 /**
  * ลิงก์หน้าจ่ายเงินของบิล (มีปุ่มแนบสลิป) สำหรับปุ่ม "📎 โอนแล้ว แนบสลิป" บนการ์ด LINE
- * ไม่มีบิล / ปิดบอทตรวจสลิป / ไม่รู้โดเมนแอป = ไม่ใส่ปุ่ม
+ * ไม่มีบิล / ปิดบอทตรวจสลิป = ไม่ใส่ปุ่ม · โดเมนจาก getAppUrl() (ไม่ตั้ง env = catchahotel.com)
  */
 export function slipPayUrl(invoiceId: string | undefined | null, config: SiteConfig) {
-  const base = process.env.NEXT_PUBLIC_APP_URL || "";
-  if (!invoiceId || !base || !slipAutoOn(config)) return undefined;
-  return `${base}/app/pay/${invoiceId}?t=${signPayToken(invoiceId)}`;
+  if (!invoiceId || !slipAutoOn(config)) return undefined;
+  return `${getAppUrl()}/app/pay/${invoiceId}?t=${signPayToken(invoiceId)}`;
 }
 
 export type SlipData = {
@@ -134,8 +134,102 @@ export async function verifySlipImage(image: ArrayBuffer, contentType = "image/j
     return { ok: false, kind: "rejected", reason: "pending", message: "ธนาคารยังไม่ยืนยันรายการ (บางธนาคารต้องรอหลายนาที) ตรวจอีกครั้งภายหลัง" };
   }
   if (res.status === 401) return { ok: false, kind: "error", message: `คีย์ EasySlip ไม่ถูกต้อง (${code || message})` };
-  if (code === "QUOTA_EXCEEDED") return { ok: false, kind: "error", message: "โควต้า EasySlip หมด — เติมแพ็กเกจที่ easyslip.com" };
+  if (code === "QUOTA_EXCEEDED" || /EXPIRED/i.test(code)) {
+    return { ok: false, kind: "error", message: `${EASYSLIP_OUT} (${code})` };
+  }
   return { ok: false, kind: "error", message: `${code} ${message}`.trim() };
+}
+
+const EASYSLIP_OUT = "แพ็กเกจ/โควต้า EasySlip หมด — เติมหรือต่ออายุที่ easyslip.com";
+
+export type EasySlipQuota = {
+  /** null = ไม่จำกัด */
+  remaining: number | null;
+  max: number | null;
+  used: number;
+  /** วันหมดอายุแพ็กเกจ (ISO) */
+  expiresAt?: string;
+  expired: boolean;
+  plan?: string;
+};
+
+/** ดูโควต้า/วันหมดอายุแพ็กเกจ EasySlip (GET /v2/info — ไม่กินโควต้า) */
+export async function getEasySlipQuota(apiKey = process.env.EASYSLIP_API_KEY || ""): Promise<EasySlipQuota | { error: string }> {
+  if (!apiKey) return { error: "no_key" };
+  try {
+    const res = await fetch("https://api.easyslip.com/v2/info", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      error?: { code?: string; message?: string };
+      data?: {
+        application?: {
+          autoRenew?: { expired?: boolean; expiresAt?: string };
+          quota?: { used?: number; max?: number | null; remaining?: number | null };
+        };
+        product?: { name?: string };
+      };
+    };
+    if (!res.ok || !body.success || !body.data) {
+      const code = String(body.error?.code || `HTTP ${res.status}`);
+      // แพ็กเกจหมดอายุ/โควต้าหมด บางทีตอบเป็น error แทน
+      if (code === "QUOTA_EXCEEDED" || /EXPIRED/i.test(code)) {
+        return { remaining: 0, max: null, used: 0, expired: /EXPIRED/i.test(code) };
+      }
+      return { error: code };
+    }
+    const app = body.data.application || {};
+    const q = app.quota || {};
+    const expiresAt = app.autoRenew?.expiresAt;
+    return {
+      remaining: q.remaining ?? null,
+      max: q.max ?? null,
+      used: Number(q.used) || 0,
+      expiresAt,
+      expired: !!app.autoRenew?.expired || (!!expiresAt && Date.parse(expiresAt) < Date.now()),
+      plan: body.data.product?.name,
+    };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * ข้อความเตือนแพ็กเกจ EasySlip (ไม่มีอะไรต้องเตือน = null)
+ * หมดแล้ว / หมดอายุแล้ว / เหลือ ≤10% (อย่างน้อย 20 ครั้ง) / จะหมดอายุใน 3 วัน
+ */
+export function easySlipQuotaWarning(q: EasySlipQuota, now = Date.now()): string | null {
+  const exp = q.expiresAt ? Date.parse(q.expiresAt) : NaN;
+  const expText = Number.isFinite(exp)
+    ? new Date(exp).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" })
+    : "";
+  const tail = "\n👉 เติม/ต่ออายุที่ easyslip.com — ระหว่างนี้สลิปที่ลูกค้าส่งมาจะเด้งเข้า Telegram ให้ตรวจเอง";
+  if (q.expired) return `⛔ <b>แพ็กเกจ EasySlip หมดอายุแล้ว</b>${expText ? ` (${expText})` : ""}\nบอทตรวจสลิปหยุดทำงาน${tail}`;
+  if (q.remaining === 0) return `⛔ <b>โควต้า EasySlip หมดแล้ว</b>\nบอทตรวจสลิปหยุดทำงาน${tail}`;
+  const lines: string[] = [];
+  if (q.remaining != null && q.max && q.remaining <= Math.max(20, q.max * 0.1)) {
+    lines.push(`เหลือตรวจได้อีก ${q.remaining.toLocaleString()} ครั้ง (จาก ${q.max.toLocaleString()})`);
+  }
+  if (Number.isFinite(exp) && exp - now < 3 * 24 * 60 * 60 * 1000) {
+    const days = Math.max(0, Math.ceil((exp - now) / (24 * 60 * 60 * 1000)));
+    lines.push(`แพ็กเกจจะหมดอายุ ${expText} (อีก ${days} วัน)`);
+  }
+  if (!lines.length) return null;
+  return `⚠️ <b>แพ็กเกจ EasySlip ใกล้หมด</b>${q.plan ? ` (${esc(q.plan)})` : ""}\n${lines.join("\n")}\n👉 เติม/ต่ออายุที่ easyslip.com ก่อนบอทตรวจสลิปหยุดทำงาน`;
+}
+
+/** ใช้ในสรุปเช้า: เปิดบอทตรวจสลิปอยู่ + แพ็กเกจใกล้หมด → ข้อความเตือน (ไม่งั้น null) */
+export async function easySlipQuotaAlert(config: SiteConfig): Promise<string | null> {
+  if (!slipAutoOn(config)) return null;
+  const q = await getEasySlipQuota();
+  if ("error" in q) {
+    return q.error === "INVALID_API_KEY" || q.error === "HTTP 401"
+      ? "⚠️ <b>คีย์ EasySlip ใช้ไม่ได้</b>\nบอทตรวจสลิปทำงานไม่ได้ — เช็ก EASYSLIP_API_KEY ใน Vercel"
+      : null;
+  }
+  return easySlipQuotaWarning(q);
 }
 
 type Match = { inv: InvoiceRecord; mode: "full" | "deposit"; due: number };
@@ -241,7 +335,12 @@ export async function applySlipCheck(opts: {
 
   if (!check.ok) {
     if (check.kind === "error") {
-      return review("⚠️ บอทตรวจสลิปไม่ได้ (ระบบตรวจขัดข้อง)", { สาเหตุ: esc(check.message.slice(0, 200)) }, "error");
+      const out = check.message.startsWith(EASYSLIP_OUT);
+      return review(
+        out ? "⛔ แพ็กเกจ EasySlip หมด — บอทตรวจสลิปหยุดทำงาน ต้องตรวจสลิปเองจนกว่าจะเติม" : "⚠️ บอทตรวจสลิปไม่ได้ (ระบบตรวจขัดข้อง)",
+        { สาเหตุ: esc(check.message.slice(0, 200)) },
+        "error"
+      );
     }
     return review("🚩 สลิปตรวจไม่ผ่าน — ยังไม่ได้ลงบิล", { สาเหตุ: esc(check.message), ...slipLine(check.slip) }, check.reason);
   }
