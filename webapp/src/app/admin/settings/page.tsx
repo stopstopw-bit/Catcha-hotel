@@ -2639,6 +2639,7 @@ function AutomationTab({
           <br />
           ต้องใส่ EASYSLIP_API_KEY ใน Vercel ก่อน และเพิ่มบัญชีรับเงินของร้านไว้ใน EasySlip (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง)
         </p>
+        {form.slipAutoEnabled !== false && <EasySlipQuotaLine />}
       </div>
 
       <div className="rounded-catcha-sm border border-catcha-line p-3">
@@ -3086,5 +3087,36 @@ function DocLogoField({ value, onChange }: { value: string; onChange: (v: string
         </div>
       </div>
     </div>
+  );
+}
+
+/** โควต้า EasySlip จริงตอนนี้ (ดูอย่างเดียว ไม่กินโควต้า) */
+function EasySlipQuotaLine() {
+  type Q = { remaining: number | null; max: number | null; used: number; expiresAt?: string; expired: boolean; plan?: string };
+  const [state, setState] = useState<{ quota?: Q; error?: string } | null>(null);
+  useEffect(() => {
+    adminJson<{ ok: boolean; quota?: Q; error?: string }>("/api/easyslip").then((r) =>
+      setState(r.ok ? (r.data.ok ? { quota: r.data.quota } : { error: r.data.error }) : { error: r.error })
+    );
+  }, []);
+  if (!state) return <p className="mt-2 text-[11px] text-brown-soft">กำลังดูโควต้า EasySlip…</p>;
+  if (state.error) {
+    const msg =
+      state.error === "no_key"
+        ? "ยังไม่ได้ใส่ EASYSLIP_API_KEY ใน Vercel"
+        : /401|INVALID_API_KEY/.test(state.error)
+          ? "คีย์ EasySlip ใช้ไม่ได้ — เช็ก EASYSLIP_API_KEY ใน Vercel"
+          : `ดูโควต้าไม่ได้ (${state.error})`;
+    return <p className="mt-2 text-[11px] font-semibold text-red-600">EasySlip: {msg}</p>;
+  }
+  const q = state.quota!;
+  const exp = q.expiresAt ? new Date(q.expiresAt).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const out = q.expired || q.remaining === 0;
+  return (
+    <p className={`mt-2 text-[11px] font-semibold ${out ? "text-red-600" : "text-brown"}`}>
+      EasySlip{q.plan ? ` (${q.plan})` : ""}: ใช้ไป {q.used.toLocaleString()} ครั้ง ·{" "}
+      {q.max == null ? "ไม่จำกัดครั้ง" : `เหลือ ${(q.remaining ?? 0).toLocaleString()} จาก ${q.max.toLocaleString()} ครั้ง`}
+      {exp ? ` · ${q.expired ? "หมดอายุแล้ว" : "หมดอายุ"} ${exp}` : ""}
+    </p>
   );
 }

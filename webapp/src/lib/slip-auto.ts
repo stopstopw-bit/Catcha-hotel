@@ -183,12 +183,16 @@ export async function getEasySlipQuota(apiKey = process.env.EASYSLIP_API_KEY || 
     const app = body.data.application || {};
     const q = app.quota || {};
     const expiresAt = app.autoRenew?.expiresAt;
+    const max = typeof q.max === "number" ? q.max : null;
     return {
-      remaining: q.remaining ?? null,
-      max: q.max ?? null,
+      // max = null คือแพ็กเกจไม่จำกัดครั้ง — remaining ที่ได้มาไม่มีความหมาย (อย่าอ่านเป็น "หมด")
+      remaining: max == null ? null : typeof q.remaining === "number" ? q.remaining : Math.max(0, max - (Number(q.used) || 0)),
+      max,
       used: Number(q.used) || 0,
       expiresAt,
-      expired: !!app.autoRenew?.expired || (!!expiresAt && Date.parse(expiresAt) < Date.now()),
+      // autoRenew.expired ของ EasySlip = "ตั้งให้ต่ออายุอัตโนมัติเมื่อหมดอายุ" (สวิตช์) ไม่ใช่สถานะหมดอายุ
+      // ดูวันหมดอายุจริงจาก expiresAt อย่างเดียว
+      expired: !!expiresAt && Date.parse(expiresAt) < Date.now(),
       plan: body.data.product?.name,
     };
   } catch (e) {
@@ -450,6 +454,20 @@ export async function applySlipCheck(opts: {
   return { status: "paid", invoiceId: paid.id, cards: [await buildInvoiceReceiptFlex(paid, config)] };
 }
 
+let lastSlipErrorAlert = 0;
+/** บอทตรวจสลิปในแชทใช้ไม่ได้ → แจ้ง Telegram ไม่เกิน 6 ชม. ครั้ง (ไม่งั้นลูกค้าส่งรูปแมวทีไรก็เด้ง) */
+async function alertSlipCheckError(message: string, who: string) {
+  if (Date.now() - lastSlipErrorAlert < 6 * 60 * 60 * 1000) return;
+  lastSlipErrorAlert = Date.now();
+  const out = message.startsWith(EASYSLIP_OUT);
+  await sendTelegram(
+    `${out ? "⛔ <b>EasySlip ตอบว่าโควต้า/แพ็กเกจหมด</b>" : "⚠️ <b>บอทตรวจสลิปในแชทใช้ไม่ได้ตอนนี้</b>"}\n` +
+      `ตอนตรวจรูปที่ ${esc(who)} ส่งมาในแชท (รูปนี้อาจไม่ใช่สลิป)\n` +
+      `สาเหตุ: ${esc(message.slice(0, 200))}\n` +
+      `👉 ถ้ามีลูกค้าส่งสลิป ให้ตรวจเองในแชท LINE · ดูโควต้าจริงได้ที่ ตั้งค่า › อัตโนมัติ · แจ้งซ้ำไม่เกิน 6 ชม. ครั้ง`
+  ).catch(() => null);
+}
+
 export type SlipOutcome =
   | { handled: false }
   /** ตอบลูกค้าแล้ว — messages = การ์ดใบเสร็จ/ขอบคุณ หรือข้อความ "พนักงานจะตรวจ" */
@@ -482,6 +500,12 @@ export async function handleSlipImage(opts: {
 
   const check = await verifySlipImage(img.data, img.type);
   if (!check.ok && check.kind === "not_slip") return { handled: false };
+  // EasySlip ตรวจไม่ได้ (โควต้าหมด/คีย์ผิด/ระบบล่ม) = ไม่รู้ด้วยซ้ำว่ารูปนี้เป็นสลิปไหม (อาจเป็นรูปแมว)
+  // → ไม่ตอบลูกค้าว่า "ได้รับสลิปแล้ว" และไม่เด้ง ⛔ ทุกรูป: เตือนร้านไม่เกิน 6 ชม. ครั้ง แล้วให้ webhook ทำตามเดิม
+  if (!check.ok && check.kind === "error") {
+    await alertSlipCheckError(check.message, customer.name || customer.lineDisplayName || "ลูกค้า");
+    return { handled: false };
+  }
 
   const result = await applySlipCheck({
     config: opts.config,
