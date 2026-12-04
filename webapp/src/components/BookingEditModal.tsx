@@ -266,7 +266,11 @@ export function BookingEditModal({
   const catsNeedBath = stayCats.filter((n) => !bathsInStay.some((b) => b.catName === n));
   const [addBath, setAddBath] = useState(false);
   const [bathCats, setBathCats] = useState<string[]>([]);
-  useEffect(() => setBathCats(catsNeedBath), [catsNeedBath.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ตัวที่ยังไม่มีอาบน้ำเลือกไว้ก่อน · ทุกตัวมีแล้ว (อยากอาบอีกรอบ) → เลือกทุกตัวไว้ให้ กดเอาออกได้
+  useEffect(
+    () => setBathCats(catsNeedBath.length ? catsNeedBath : stayCats),
+    [catsNeedBath.join("|"), stayCats.join("|")] // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const [bathDate, setBathDate] = useState(booking.checkout || "");
   const [bathDateTouched, setBathDateTouched] = useState(false);
   // วันอาบตั้งต้น = วันออก (อาบก่อนกลับบ้าน) — เลื่อนวันออกแล้วตามไปด้วยจนกว่าจะแก้เอง
@@ -687,7 +691,9 @@ export function BookingEditModal({
                       {bathsInStay.map((b) => `${b.catName} ${(b.date || "").slice(0, 10)}${b.time ? ` ${b.time}` : ""}`).join(" · ")}
                     </p>
                   )}
-                  {catsNeedBath.length > 0 && (
+                  {/* มีอาบน้ำในช่วงพักแล้วก็เพิ่มอีกรอบได้ (เช่น อาบกลางทาง + อาบก่อนกลับ)
+                      เมื่อก่อนปุ่มนี้หายไปเลยถ้าทุกตัวมีอาบแล้ว → เพิ่มอาบน้ำให้ลูกค้าที่พักอยู่ไม่ได้ */}
+                  {stayCats.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setAddBath((v) => !v)}
@@ -696,7 +702,7 @@ export function BookingEditModal({
                     >
                       <span className="flex items-center gap-1.5 text-xs font-extrabold text-catcha-chocolate">
                         <Icon name="bath" size={15} />
-                        เพิ่มอาบน้ำ (นัดเดียว บิลเดียว)
+                        {catsNeedBath.length > 0 ? "เพิ่มอาบน้ำ (นัดเดียว บิลเดียว)" : "เพิ่มอาบน้ำอีกรอบ"}
                       </span>
                       <span
                         className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${
@@ -707,11 +713,11 @@ export function BookingEditModal({
                       </span>
                     </button>
                   )}
-                  {addBath && catsNeedBath.length > 0 && (
+                  {addBath && stayCats.length > 0 && (
                     <div className="mt-3 space-y-3">
-                      {catsNeedBath.length > 1 && (
+                      {stayCats.length > 1 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {catsNeedBath.map((n) => {
+                          {stayCats.map((n) => {
                             const on = bathCats.includes(n);
                             return (
                               <button
@@ -725,6 +731,7 @@ export function BookingEditModal({
                               >
                                 {on && <Icon name="check" size={14} />}
                                 {n}
+                                {!catsNeedBath.includes(n) && <span className="font-normal opacity-70">(มีอาบแล้ว)</span>}
                               </button>
                             );
                           })}
