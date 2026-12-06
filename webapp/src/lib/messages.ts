@@ -40,18 +40,16 @@ export const DEFAULT_MESSAGES: MessagesConfig = {
     "{litterNote}\n" +
     "มีข้อสงสัยทักแชทได้เลยนะคะ 🧡",
   prestayIntro: "ใกล้ถึงวันเข้าพักของ{cat}แล้วน้า 🐱🧡",
-  prestayPrepIntro:
-    "เพื่อให้น้องเข้าพักได้อย่างสบายใจ รบกวนเตรียมสิ่งเหล่านี้มาด้วยนะคะ 🧳",
+  // การ์ดเตรียมตัวก่อนเข้าพัก — ย่อให้สั้น อ่านจบในแวบเดียว (เจ้าของขอ 2026-12-06)
+  prestayPrepIntro: "",
   prestayPrepItems: [
-    "💊 ยาที่น้องทานเป็นประจำ (ถ้ามี)",
-    "🍽️ อาหารของน้อง พร้อมแจ้งปริมาณต่อมื้อ",
-    "📖 สมุดวัคซีน หรือรูปใบรับรองวัคซีน",
-    "🧸 ของเล่นหรือของใช้ส่วนตัวที่มีกลิ่นน้องหรือผู้ปกครอง จะช่วยให้น้องปรับตัวง่ายขึ้นค่ะ",
+    "💊 ยาประจำของน้อง (ถ้ามี)",
+    "🍽️ อาหาร + ปริมาณต่อมื้อ",
+    "📖 สมุดวัคซีน",
+    "🧸 ของเล่น/ผ้าที่มีกลิ่นคุ้นเคย",
   ],
-  prestayCareNote:
-    "💌 หากน้องมีนิสัย ความชอบ หรือมีเรื่องที่อยากให้เราดูแลเป็นพิเศษ แจ้งเราได้เลยนะคะ เราอยากให้น้องรู้สึกสบายที่สุดตลอดการเข้าพัก 🧡",
-  prestayLitterNote:
-    "⭐ สำหรับการเข้าพักไม่เกิน {min} คืน รบกวนเตรียมทรายของน้องมาด้วยนะคะ เพื่อให้น้องคุ้นเคยและปรับตัวได้ไวขึ้นค่ะ",
+  prestayCareNote: "💌 อยากให้ดูแลอะไรเป็นพิเศษ ทักบอกได้เลยค่ะ 🧡",
+  prestayLitterNote: "⭐ พักไม่เกิน {min} คืน รบกวนเตรียมทรายมาด้วยค่ะ",
   checkinReminder:
     "🏠 {shop}\n" +
     "ใกล้ถึงวันเข้าพักของ{cat}แล้วน้า 🐱🧡\n\n" +
@@ -173,4 +171,59 @@ export function renderTemplate(
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
+}
+
+/**
+ * ข้อความตั้งต้นรุ่นเก่าของการ์ดเตรียมตัวก่อนเข้าพัก (ยาว) — ร้านที่บันทึกตั้งค่าไว้จะมีค่าพวกนี้ติดอยู่ใน DB
+ * ถ้ายังตรงกับของเดิมทุกตัวอักษร (ไม่ได้แก้เอง) → ใช้ข้อความสั้นรุ่นใหม่แทน · ใครแก้เองแล้วจะไม่ถูกแตะ
+ */
+const OLD_PRESTAY_MESSAGES: Partial<Record<keyof MessagesConfig, string | string[]>> = {
+  prestayPrepIntro: "เพื่อให้น้องเข้าพักได้อย่างสบายใจ รบกวนเตรียมสิ่งเหล่านี้มาด้วยนะคะ 🧳",
+  prestayPrepItems: [
+    "💊 ยาที่น้องทานเป็นประจำ (ถ้ามี)",
+    "🍽️ อาหารของน้อง พร้อมแจ้งปริมาณต่อมื้อ",
+    "📖 สมุดวัคซีน หรือรูปใบรับรองวัคซีน",
+    "🧸 ของเล่นหรือของใช้ส่วนตัวที่มีกลิ่นน้องหรือผู้ปกครอง จะช่วยให้น้องปรับตัวง่ายขึ้นค่ะ",
+  ],
+  prestayCareNote:
+    "💌 หากน้องมีนิสัย ความชอบ หรือมีเรื่องที่อยากให้เราดูแลเป็นพิเศษ แจ้งเราได้เลยนะคะ เราอยากให้น้องรู้สึกสบายที่สุดตลอดการเข้าพัก 🧡",
+  prestayLitterNote:
+    "⭐ สำหรับการเข้าพักไม่เกิน {min} คืน รบกวนเตรียมทรายของน้องมาด้วยนะคะ เพื่อให้น้องคุ้นเคยและปรับตัวได้ไวขึ้นค่ะ",
+};
+
+/** ข้อความบนการ์ด (ตั้งค่า › การ์ด) รุ่นเก่าที่ยาว → รุ่นสั้น */
+export const OLD_PRESTAY_CARD_TEXTS: Record<string, [string, string]> = {
+  prepTitle: ["🧳 สิ่งที่ต้องเตรียมมาด้วย", "🧳 ของที่ต้องเตรียมมา"],
+  carrierNote: [
+    "🧺 รบกวนพาน้องใส่ตะกร้า/กระเป๋าทุกครั้งที่มาใช้บริการด้วยนะคะ",
+    "🧺 พาน้องมาในตะกร้า/กระเป๋านะคะ",
+  ],
+};
+
+const sameText = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** แทนข้อความการ์ดเตรียมตัวรุ่นเก่าที่ยังไม่ได้แก้เอง ด้วยรุ่นสั้น */
+export function shortenPrestayMessages<T extends Partial<MessagesConfig> | undefined>(m: T): T {
+  if (!m) return m;
+  let out: Partial<MessagesConfig> | null = null;
+  for (const k of Object.keys(OLD_PRESTAY_MESSAGES) as (keyof MessagesConfig)[]) {
+    if (sameText(m[k], OLD_PRESTAY_MESSAGES[k])) {
+      out = out || { ...m };
+      (out as Record<string, unknown>)[k] = DEFAULT_MESSAGES[k];
+    }
+  }
+  return (out || m) as T;
+}
+
+/** แทนข้อความบนการ์ดเตรียมตัว (หัวข้อของที่ต้องเตรียม / เตือนตะกร้า) รุ่นเก่าที่ยังไม่ได้แก้เอง */
+export function shortenPrestayCardTexts<T extends { texts?: Record<string, string> } | undefined>(c: T): T {
+  if (!c?.texts) return c;
+  let texts: Record<string, string> | null = null;
+  for (const [k, [oldText, newText]] of Object.entries(OLD_PRESTAY_CARD_TEXTS)) {
+    if (c.texts[k]?.trim() === oldText) {
+      texts = texts || { ...c.texts };
+      texts[k] = newText;
+    }
+  }
+  return texts ? { ...c, texts } : c;
 }
