@@ -183,6 +183,11 @@ export async function POST(req: NextRequest) {
     if (!offer) {
       return NextResponse.json({ error: "name + totalUses required" }, { status: 400 });
     }
+    // โปรลับ — ซ่อนจากลูกค้าตั้งแต่สร้าง ขายผ่านบิลหลังบ้านเท่านั้น
+    if (body.secret === true) {
+      await setPackageOfferActive(offer.id, false);
+      offer.active = false;
+    }
     return NextResponse.json({ ok: true, offer });
   }
 
@@ -295,6 +300,10 @@ export async function PATCH(req: NextRequest) {
     });
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: 400 });
+    }
+    // โปรลับ = ซ่อนจากลูกค้า (active=false) · ไม่ส่งมา = ไม่เปลี่ยน
+    if (typeof body.secret === "boolean") {
+      await setPackageOfferActive(String(body.offerId || ""), !body.secret);
     }
     // ฟอร์มแก้ไขส่งรูปมาด้วยเมื่อเปลี่ยน/เอาออก ("" = เอาออก) — บันทึกทีเดียวจบ
     if (body.image !== undefined) {
