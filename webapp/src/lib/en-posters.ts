@@ -20,6 +20,7 @@ export const EN_POSTERS: Record<string, string> = {
   "/info/bath-info.jpg": `${D}/before-grooming.jpg`,
   // ฝากพัก
   "/info/stay-conditions.jpg": `${D}/stay-conditions.jpg`,
+  "/info/stay-guide.jpg": `${D}/stay-conditions.jpg`,
   "/info/stay-rules.jpg": `${D}/stay-conditions.jpg`,
   "/info/before-stay.jpg": `${D}/before-check-in.jpg`,
   "/info/flea-rules-before-stay.jpg": `${D}/before-check-in.jpg`,
