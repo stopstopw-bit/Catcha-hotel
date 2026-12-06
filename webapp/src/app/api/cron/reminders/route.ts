@@ -553,7 +553,10 @@ export async function GET(req: NextRequest) {
         );
       }
       // ยังไม่ได้ตอบแบบสอบถามก่อนเข้าพัก → ส่งรูปที่ร้านตั้งไว้ไปก่อนการ์ด
-      if (prestayBundle.length > 0) prestayBundle.unshift(...intakeImageMessages(cfg, intake));
+      if (prestayBundle.length > 0) {
+        const withBath = Boolean(inStayBathText(ids, allBookings, cfg));
+        prestayBundle.unshift(...intakeImageMessages(cfg, intake, { withBath }));
+      }
       // ร้านปิดการ์ดเตรียมตัว และบ้านนี้ไม่มีเรื่องอื่นต้องส่ง — ไม่ส่งอะไร
       if (prestayBundle.length > 0) {
         try {
