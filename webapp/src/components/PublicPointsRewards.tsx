@@ -8,7 +8,7 @@ import { rewardDiscountBaht, rewardImageUrl } from "@/lib/points-reward";
  * ร้านเปลี่ยนรูป/แต้ม/ส่วนลดในหลังบ้านเมื่อไหร่ หน้าเว็บก็เปลี่ยนตาม (หน้าเว็บ revalidate ~5 นาที)
  * ร้านปิดระบบแต้ม หรือดึง config ไม่ได้ → ไม่แสดงอะไร
  */
-export async function getPublicRewards() {
+export async function getPublicRewards(locale: "th" | "en" = "th") {
   try {
     const config = await getSiteConfig();
     if (!isFeatureOn(config, "points")) return [];
@@ -19,7 +19,7 @@ export async function getPublicRewards() {
         id: r.id,
         points: r.points,
         reward: r.reward,
-        image: rewardImageUrl(r),
+        image: rewardImageUrl(r, locale),
         discount: rewardDiscountBaht(r),
       }));
   } catch {
@@ -28,7 +28,7 @@ export async function getPublicRewards() {
 }
 
 export default async function PublicPointsRewards({ locale = "th" }: { locale?: "th" | "en" }) {
-  const rewards = await getPublicRewards();
+  const rewards = await getPublicRewards(locale);
   if (!rewards.length) return null;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
