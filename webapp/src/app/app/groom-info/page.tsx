@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useLiff } from "@/components/LiffProvider";
 import { useConfig } from "@/components/ConfigProvider";
 import { isOtherOption, otherTextKey, pickedOther, resolveGroomForm, type GroomField } from "@/lib/groom-form";
-import { BATH_SHARED_WITH_STAY, resolveStayForm } from "@/lib/stay-form";
+import { COMBINED_SHAVE_KEY, combinedBathFields, combinedBathHidden, resolveStayForm } from "@/lib/stay-form";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { BTN_PRIMARY, PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/ui";
@@ -33,6 +33,8 @@ type CatForm = {
   skip: string[];
   /** เข้าพัก + อาบก่อนกลับ — ถามเรื่องอาบน้ำต่อท้ายในฟอร์มเดียว (key ขึ้นต้น "g:") */
   bath: boolean;
+  /** ตอบประวัติการแพ้ไว้แล้วตอนสมัคร — ส่วนอาบน้ำไม่ถาม "แพ้อะไรไหม" ซ้ำ */
+  knownAllergy: boolean;
 };
 
 /** คำถามอาบน้ำในฟอร์มรวม — ใส่ "g:" กัน key ชนกับฝั่งเข้าพัก */
@@ -106,15 +108,31 @@ function GroomInfoContent() {
   const fields = isStay ? stayFields : groomFields;
   // รูปหน้าแรกของฟอร์ม (ร้านตั้งเองในหลังบ้าน) — ไม่มีรูป = เข้าคำถามเลย
   const posters = resolveFormPostersFor(config.formPosters, isStay ? "stay" : "groom", locale);
-  // ส่วนอาบน้ำของฟอร์มรวม — ข้อที่ซ้ำกับฟอร์มเข้าพักถามครั้งเดียว (ใช้คำตอบฝั่งเข้าพัก)
-  const bathFields = useMemo(
-    () =>
-      groomFields
-        .filter((fd) => !(fd.key in BATH_SHARED_WITH_STAY))
-        .map((fd) => ({ ...fd, key: BATH_PREFIX + fd.key })),
-    [groomFields]
-  );
-  const fieldsFor = (f: CatForm) => (f.bath ? [...fields, ...bathFields] : fields);
+  // ส่วนอาบน้ำของฟอร์มรวม — ตัดข้อที่ซ้ำ/รวมข้อให้สั้นที่สุด (ดู combinedBathFields)
+  const bathFieldsFor = useMemo(() => {
+    const make = (knownAllergy: boolean) =>
+      combinedBathFields(groomFields, { knownAllergy, en: locale === "en" }).map((fd) => ({
+        ...fd,
+        key: BATH_PREFIX + fd.key,
+      }));
+    const all = make(false);
+    const noAllergy = make(true);
+    return (knownAllergy: boolean) => (knownAllergy ? noAllergy : all);
+  }, [groomFields, locale]);
+  const bathAnswersOf = (f: CatForm) =>
+    Object.fromEntries(
+      Object.entries(f.answers)
+        .filter(([k]) => k.startsWith(BATH_PREFIX))
+        .map(([k, v]) => [k.slice(BATH_PREFIX.length), v])
+    );
+  const fieldsFor = (f: CatForm) => {
+    if (!f.bath) return fields;
+    const ba = bathAnswersOf(f);
+    return [
+      ...fields,
+      ...bathFieldsFor(f.knownAllergy).filter((fd) => !combinedBathHidden(fd.key.slice(BATH_PREFIX.length), ba)),
+    ];
+  };
 
   useEffect(() => {
     if (ids.length === 0) {
@@ -151,17 +169,18 @@ function GroomInfoContent() {
           loaded.push({
             id: ids[i],
             catName: d.booking?.catName || "น้อง",
-            answers: { ...loadAnswers(fs, info), ...(bath ? emptyAnswers(bathFields) : {}) },
+            answers: { ...loadAnswers(fs, info), ...(bath ? emptyAnswers(bathFieldsFor(false)) : {}) },
             weightUnknown: info?.weight === "unknown",
             skip: stay && d.knownMedical ? ["medical"] : [],
             bath,
+            knownAllergy: !!d.knownAllergy,
           });
         });
         setForms(loaded);
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.toString(), groomFields, stayFields, bathFields, profile?.lineUserId]);
+  }, [params.toString(), groomFields, stayFields, bathFieldsFor, profile?.lineUserId]);
 
   const setAnswer = (idx: number, key: string, value: string | string[]) =>
     setForms((prev) =>
@@ -195,15 +214,12 @@ function GroomInfoContent() {
       prev.map((f, i) => {
         if (i !== idx) return f;
         const cur = (f.answers[key] as string[]) || [];
-        return {
-          ...f,
-          answers: {
-            ...f.answers,
-            [key]: cur.includes(optKey)
-              ? cur.filter((x) => x !== optKey)
-              : [...cur, optKey],
-          },
-        };
+        let next = cur.includes(optKey) ? cur.filter((x) => x !== optKey) : [...cur, optKey];
+        // ข้อไถขน (ฟอร์มรวม): "ไม่ไถ" เลือกคู่กับตำแหน่งอื่นไม่ได้
+        if (key === BATH_PREFIX + COMBINED_SHAVE_KEY && !cur.includes(optKey)) {
+          next = optKey === "none" ? ["none"] : next.filter((x) => x !== "none");
+        }
+        return { ...f, answers: { ...f.answers, [key]: next } };
       })
     );
 
@@ -449,7 +465,7 @@ function GroomInfoContent() {
                   const value = f.answers[fd.key];
                   return (
                     <div key={fd.key}>
-                      {fd.key === bathFields[0]?.key && (
+                      {fd.key === bathFieldsFor(f.knownAllergy)[0]?.key && (
                         <div className="mt-5 border-t border-catcha-line pt-4">
                           <p className="flex items-center gap-1.5 text-sm font-extrabold text-catcha-chocolate">
                             <Icon name="bath" size={16} />
