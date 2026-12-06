@@ -156,12 +156,17 @@ type CourseOffer = {
   kind: string;
   price: number;
   totalUses: number;
+  creditBonus?: number;
   roomLabel?: string;
   itemLabels?: string[];
   active: boolean;
 };
 
 function courseOfferDetail(o: CourseOffer) {
+  if (o.kind === "credit") {
+    const bonus = o.creditBonus || 0;
+    return `เครดิต Member ${(o.price + bonus).toLocaleString()} บาท${bonus ? ` (แถม ${bonus.toLocaleString()})` : ""}`;
+  }
   if (o.itemLabels?.length) return o.itemLabels.join(" + ");
   return o.kind === "nights"
     ? `${o.roomLabel || "ทุกห้อง"} ${o.totalUses} คืน`
@@ -527,13 +532,13 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
       .then((d) => setPosProducts(d.products || []))
       .catch(() => {});
   }, []);
-  /** คอร์สที่ตั้งไว้ในขายคอร์ส — เลือกใส่บิลได้ (ลูกค้าไม่ได้กดซื้อในแอปเอง) ไม่รวมเครดิต Member */
+  /** คอร์ส + เครดิต Member ที่ตั้งไว้ในขายคอร์ส — เลือกใส่บิลได้ (ลูกค้าไม่ได้กดซื้อในแอปเอง) */
   const [courseOffers, setCourseOffers] = useState<CourseOffer[]>([]);
   useEffect(() => {
     fetch("/api/package-shop")
       .then((r) => r.json())
       .then((d) =>
-        setCourseOffers(((d.offers || []) as CourseOffer[]).filter((o) => o.kind !== "credit"))
+        setCourseOffers((d.offers || []) as CourseOffer[])
       )
       .catch(() => {});
   }, []);
@@ -2800,7 +2805,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
                       {courseOffers.map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.name} · {courseOfferDetail(o)} · {o.price.toLocaleString()} ฿
-                          {o.active ? "" : " (ปิดขายในแอป)"}
+                          {o.active ? "" : " (โปรลับ)"}
                         </option>
                       ))}
                     </select>
@@ -2819,7 +2824,9 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
                   )}
                   {item.kind === "package" && (
                     <p className="text-[10px] text-brown-faint">
-                      {item.offerId
+                      {item.offerId && courseOffers.find((o) => o.id === item.offerId)?.kind === "credit"
+                        ? "จ่ายบิลแล้วระบบเติมเครดิต Member (รวมยอดแถม) ให้ลูกค้าเอง · "
+                        : item.offerId
                         ? "จ่ายบิลแล้วระบบเพิ่มคอร์สนี้ให้ลูกค้าเอง · "
                         : "พิมพ์ชื่อเอง = แค่ลงยอดในบิล ต้องไปเพิ่มคอร์สให้ลูกค้าเองที่หน้าลูกค้า · "}
                       ยอดนี้ไม่นับเป็นฐานแต้ม — ลูกค้าจะได้แต้มตอนเอาคอร์สมาใช้บริการ
