@@ -29,6 +29,7 @@ export const EN_POSTERS: Record<string, string> = {
   // สมาชิก/คะแนน
   "/info/new-member.jpg": `${D}/new-member.jpg`,
   "/info/rewards.jpg": `${D}/rewards.jpg`,
+  "/info/rewards-v2.jpg": `${D}/rewards.jpg`,
   "/catalog/services/points.jpg": `${D}/rewards.jpg`,
   // รับ-ส่ง
   "/info/transport.jpg": `${D}/transport.jpg`,

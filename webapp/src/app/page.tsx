@@ -427,12 +427,12 @@ export default async function HomePage() {
             🎁 เป็นสมาชิก ยิ่งพัก ยิ่งคุ้ม
           </h2>
           <p className="mt-2 text-center text-xs text-brown-soft">
-            สะสมแต้มทุกการใช้บริการ (100 บาท = 1 คะแนน) แลกส่วนลดสูงสุด 500.- · สมาชิกใหม่รับส่วนลด 5%
+            สะสมแต้มทุกการใช้บริการ (100 บาท = 1 คะแนน) แลกส่วนลดสูงสุด 200.- · สมาชิกใหม่รับส่วนลด 5%
           </p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <InfoCard
-              src="/info/rewards.jpg"
-              alt="สะสมคะแนนแลกรางวัล CatCha Hotel ครบ 5 คะแนนรับขนมแมวเลีย แลกส่วนลดสูงสุด 500 บาท"
+              src="/info/rewards-v2.jpg"
+              alt="สะสมคะแนนแลกรางวัล CatCha Hotel 5 Meow Points รับขนมแมวเลีย 10 คะแนนลด 30 บาท แลกส่วนลดสูงสุด 200 บาท"
               caption="สะสมคะแนน แลกส่วนลด/ของรางวัล"
             />
             <InfoCard

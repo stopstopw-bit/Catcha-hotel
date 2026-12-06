@@ -11,6 +11,7 @@ function softenFollowUp(stored: Partial<SiteConfig>): Partial<SiteConfig> {
 }
 import type { SiteConfig } from "./config-types";
 import { getSupabase } from "./supabase/server";
+import { upgradeLegacyPointsRewards } from "./points-reward";
 import { uploadDataUrlToStorage } from "./supabase/storage";
 import { createHash } from "crypto";
 
@@ -107,8 +108,10 @@ export async function getSiteConfig(): Promise<SiteConfig> {
           }
         })().catch(() => {});
       }
+      const softened = softenFollowUp(stored);
       return mergeConfig(defaults, {
-        ...softenFollowUp(stored),
+        ...softened,
+        pointsRewards: upgradeLegacyPointsRewards(softened.pointsRewards),
         updatedAt: data.updated_at || defaults.updatedAt,
       });
     }

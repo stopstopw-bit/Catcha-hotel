@@ -24,6 +24,8 @@ export type PointsRewardConfig = {
   points: number;
   reward: { th: string; en: string };
   imageUrl?: string;
+  /** true = รูปที่ร้านอัปโหลดเองในตั้งค่า (ชนะรูปชุดมาตรฐานใน lib/points-reward.ts) */
+  imageCustom?: boolean;
   /** มูลค่าส่วนลด (บาท) — ถ้าตั้งไว้ พอแลกแต้มจะได้เป็นคูปองส่วนลดเก็บในกระเป๋าลูกค้าเลย */
   discount?: number;
 };

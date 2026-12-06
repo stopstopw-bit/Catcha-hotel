@@ -21,6 +21,7 @@ import { REFERRAL_DEFAULT, referralReward } from "@/lib/referral";
 import { NumInput } from "@/components/NumInput";
 import { defaultEnPoster, ROOM_EN_POSTERS } from "@/lib/en-posters";
 import { AI_CHAT_FACTS_DEFAULT } from "@/lib/ai-chat-defaults";
+import { BUILT_IN_REWARD_IMAGES, rewardImageUrl } from "@/lib/points-reward";
 
 type Tab =
   | "features"
@@ -1544,7 +1545,7 @@ function PointsTab({
       const dataUrl = await toJpegDataUrl(file);
       setRewards((prev) => {
         const next = [...prev];
-        next[i] = { ...next[i], imageUrl: dataUrl };
+        next[i] = { ...next[i], imageUrl: dataUrl, imageCustom: true };
         return next;
       });
     } catch (e) {
@@ -1560,13 +1561,13 @@ function PointsTab({
         <div key={r.id} className="rounded-catcha border border-catcha-line bg-card p-3 space-y-2">
           <p className="text-xs font-bold text-brown-faint">{r.id}</p>
           <div className="flex gap-3">
-            {r.imageUrl ? (
+            {rewardImageUrl(r) ? (
               <Image
-                src={r.imageUrl}
+                src={rewardImageUrl(r) as string}
                 alt=""
-                width={64}
+                width={96}
                 height={64}
-                className="h-16 w-16 shrink-0 rounded-catcha-sm object-cover"
+                className="h-16 w-24 shrink-0 rounded-catcha-sm bg-paper object-contain"
                 unoptimized
               />
             ) : (
@@ -1575,7 +1576,11 @@ function PointsTab({
               </div>
             )}
             <label className="flex-1 text-[10px] font-bold text-latte-deep">
-              รูปของรางวัล (ไม่บังคับ)
+              {r.imageCustom && r.imageUrl
+                ? "รูปของรางวัล (รูปที่อัปโหลดเอง)"
+                : BUILT_IN_REWARD_IMAGES[r.points]
+                  ? "รูปของรางวัล (ใช้รูปชุดใหม่ของร้านอยู่ · อัปโหลดเพื่อเปลี่ยนได้)"
+                  : "รูปของรางวัล (ไม่บังคับ)"}
               <input
                 type="file"
                 accept="image/*"
@@ -1583,17 +1588,17 @@ function PointsTab({
                 className="mt-1 block w-full text-[11px] text-brown-soft file:mr-2 file:h-9 file:cursor-pointer file:rounded-full file:border-0 file:bg-honey/30 file:px-3 file:text-xs file:font-bold file:text-catcha-chocolate"
                 onChange={(e) => e.target.files?.[0] && onRewardImage(i, r.id, e.target.files[0])}
               />
-              {r.imageUrl && (
+              {r.imageCustom && r.imageUrl && (
                 <button
                   type="button"
                   onClick={() => {
                     const next = [...rewards];
-                    next[i] = { ...next[i], imageUrl: undefined };
+                    next[i] = { ...next[i], imageUrl: undefined, imageCustom: undefined };
                     setRewards(next);
                   }}
                   className="mt-1 text-wait"
                 >
-                  ลบรูป
+                  {BUILT_IN_REWARD_IMAGES[r.points] ? "กลับไปใช้รูปชุดใหม่" : "ลบรูป"}
                 </button>
               )}
             </label>
