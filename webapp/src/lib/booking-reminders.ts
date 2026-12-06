@@ -146,7 +146,7 @@ export async function getGroomInfoUrl(
 
 /** ขอให้ลูกค้าถ่ายรูปน้องปัจจุบันส่งมาด้วย — ต่อท้ายทุกการ์ดขอประวัติ ไม่ว่า config จะเป็นแบบไหน */
 const GROOM_PHOTO_REQUEST =
-  "และรบกวนถ่ายรูปน้องในปัจจุบันส่งให้ทางร้านด้วยนะคะ 📸🐱 เพื่อให้เราเตรียมดูแลน้องได้อย่างเหมาะสมค่ะ";
+  "📸 ฝากถ่ายรูปน้องตอนนี้ส่งให้ร้านด้วยนะคะ";
 
 /** เนื้อความการ์ดสอบถามประวัติน้องก่อนอาบน้ำ */
 export function buildGroomInfoBody(
@@ -164,8 +164,7 @@ export function buildGroomInfoBody(
 export function buildStayInfoBody(b: Pick<StoredBooking, "catName">, cfg: SiteConfig): string {
   return (
     `เพื่อเตรียมรับ${politeCat(b.catName)}เข้าพักกับ ${cfg.business.name} 🏠🐾\n\n` +
-    `รบกวนแจ้งข้อมูลน้องสั้นๆ (นิสัย สุขภาพ การดูแล — กดเลือกเอา ไม่ต้องพิมพ์เยอะ) ` +
-    `เพื่อให้เราดูแลน้องได้ถูกวิธีตลอดการเข้าพักนะคะ 🧡\n\n${GROOM_PHOTO_REQUEST}`
+    `รบกวนแจ้งข้อมูลน้องสั้นๆ (นิสัย สุขภาพ การดูแล — กดเลือกได้เลย) เพื่อให้เราดูแลน้องได้ถูกวิธีค่ะ 🧡\n\n${GROOM_PHOTO_REQUEST}`
   );
 }
 

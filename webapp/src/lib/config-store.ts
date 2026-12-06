@@ -12,7 +12,7 @@ function softenFollowUp(stored: Partial<SiteConfig>): Partial<SiteConfig> {
 import type { SiteConfig } from "./config-types";
 import { getSupabase } from "./supabase/server";
 import { upgradeLegacyPointsRewards } from "./points-reward";
-import { shortenPrestayMessages, shortenPrestayCardTexts } from "./messages";
+import { shortenPrestayMessages, shortenCardTexts } from "./messages";
 import { uploadDataUrlToStorage } from "./supabase/storage";
 import { createHash } from "crypto";
 
@@ -110,16 +110,13 @@ export async function getSiteConfig(): Promise<SiteConfig> {
         })().catch(() => {});
       }
       const softened = softenFollowUp(stored);
-      // การ์ดเตรียมตัวก่อนเข้าพัก: ข้อความยาวรุ่นเก่าที่ยังไม่ได้แก้เอง → รุ่นสั้น
-      const prestayCard = softened.cards?.prestay;
+      // ข้อความการ์ด LINE รุ่นเก่า (ยาว) ที่ยังไม่ได้แก้เอง → รุ่นสั้น
       return mergeConfig(defaults, {
         ...softened,
         ...(softened.messages
           ? { messages: shortenPrestayMessages(softened.messages) as SiteConfig["messages"] }
           : {}),
-        ...(prestayCard
-          ? { cards: { ...softened.cards, prestay: shortenPrestayCardTexts(prestayCard) } }
-          : {}),
+        ...(softened.cards ? { cards: shortenCardTexts(softened.cards) } : {}),
         pointsRewards: upgradeLegacyPointsRewards(softened.pointsRewards),
         updatedAt: data.updated_at || defaults.updatedAt,
       });
