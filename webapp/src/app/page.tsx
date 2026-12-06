@@ -10,6 +10,7 @@ import { BLOG_POSTS } from "@/lib/blog-posts";
 import SiteFooter, { SocialLinks } from "@/components/SiteFooter";
 import MapEmbed from "@/components/MapEmbed";
 import PublicPromosCourses from "@/components/PublicPromosCourses";
+import PublicPointsRewards, { getPublicRewards } from "@/components/PublicPointsRewards";
 
 /**
  * หน้าเว็บหลัก (SEO Landing Page) — โรงแรมแมว บางนา เทพารักษ์ สมุทรปราการ
@@ -137,6 +138,7 @@ function InfoCard({
 
 export default async function HomePage() {
   if (!isMarketingSite()) redirect("/app");
+  const maxRewardDiscount = Math.max(0, ...(await getPublicRewards()).map((r) => r.discount));
   return (
     <main className="overflow-x-hidden">
       <script
@@ -427,14 +429,13 @@ export default async function HomePage() {
             🎁 เป็นสมาชิก ยิ่งพัก ยิ่งคุ้ม
           </h2>
           <p className="mt-2 text-center text-xs text-brown-soft">
-            สะสมแต้มทุกการใช้บริการ (100 บาท = 1 คะแนน) แลกส่วนลดสูงสุด 200.- · สมาชิกใหม่รับส่วนลด 5%
+            สะสมแต้มทุกการใช้บริการ (100 บาท = 1 คะแนน)
+            {maxRewardDiscount > 0 ? ` แลกส่วนลดสูงสุด ${maxRewardDiscount.toLocaleString()}.-` : ""} · สมาชิกใหม่รับส่วนลด 5%
           </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <InfoCard
-              src="/info/rewards-v2.jpg"
-              alt="สะสมคะแนนแลกรางวัล CatCha Hotel 5 Meow Points รับขนมแมวเลีย 10 คะแนนลด 30 บาท แลกส่วนลดสูงสุด 200 บาท"
-              caption="สะสมคะแนน แลกส่วนลด/ของรางวัล"
-            />
+          <div className="mt-6">
+            <PublicPointsRewards />
+          </div>
+          <div className="mx-auto mt-4 max-w-sm">
             <InfoCard
               src="/info/new-member.jpg"
               alt="สมาชิกใหม่ CatCha Hotel รับส่วนลด 5% เมื่อสมัครสมาชิกและรีวิวบน Google Maps"
