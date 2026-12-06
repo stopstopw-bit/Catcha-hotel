@@ -22,6 +22,8 @@ import {
   type BroadcastActionId,
 } from "@/lib/line-broadcast";
 import { BroadcastButtonPicker } from "@/components/BroadcastButtonPicker";
+import { useConfig } from "@/components/ConfigProvider";
+import { readCustomCards, describeSchedule } from "@/lib/custom-cards";
 import { toJpegDataUrl } from "@/lib/image-convert";
 import type { SegmentId } from "@/lib/customer-segments";
 import { BROADCAST_DRAFT_KEY } from "@/components/SalesActions";
@@ -177,6 +179,17 @@ export default function PromosAdminPage() {
   // คนที่ติ๊กออกจากรายชื่อ (ค่าเริ่มต้น = ส่งทุกคนในกลุ่ม)
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [previewMessages, setPreviewMessages] = useState<Record<string, unknown>[] | null>(null);
+  // ส่งการ์ดที่ร้านสร้างเอง (ปรับแต่งการ์ด LINE › การ์ดที่สร้างเอง) แทนการพิมพ์การ์ดโปรใหม่
+  const { config } = useConfig();
+  const customCards = readCustomCards(config.customCards).filter((c) => c.active);
+  const [broadcastCustomId, setBroadcastCustomId] = useState("");
+  const broadcastCustom = customCards.find((c) => c.id === broadcastCustomId);
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("customCard");
+    if (!want) return;
+    setBroadcastCustomId(want);
+    setView("broadcast");
+  }, []);
   const adminCode =
     typeof window !== "undefined"
       ? sessionStorage.getItem("catcha-admin") || ""
@@ -257,13 +270,14 @@ export default function PromosAdminPage() {
     excludeIds: [...excluded],
     title: broadcastTitle,
     body: broadcastBody,
-    imageData: broadcastImage.startsWith("data:") ? broadcastImage : undefined,
+    imageData: !broadcastCustom && broadcastImage.startsWith("data:") ? broadcastImage : undefined,
     actions: broadcastActions,
+    customCardId: broadcastCustom?.id,
   });
 
   /** ขั้นที่ 1: ขอการ์ดตัวอย่างจากเซิร์ฟเวอร์ — ยังไม่ส่งจริง */
   const previewBroadcast = async () => {
-    if (!broadcastTitle.trim() || !broadcastBody.trim()) {
+    if (!broadcastCustom && (!broadcastTitle.trim() || !broadcastBody.trim())) {
       setBroadcastMsg("กรอกหัวข้อและข้อความ");
       return;
     }
@@ -775,6 +789,38 @@ export default function PromosAdminPage() {
             </div>
           </details>
 
+          {/* ── การ์ดที่ร้านสร้างเอง ── */}
+          {customCards.length > 0 && (
+            <section>
+              <SectionLabel>Card · การ์ดที่จะส่ง</SectionLabel>
+              <div className="space-y-2 rounded-catcha bg-card p-4 shadow-catcha-sm">
+                <select
+                  value={broadcastCustom ? broadcastCustom.id : ""}
+                  onChange={(e) => setBroadcastCustomId(e.target.value)}
+                  className={FIELD}
+                  aria-label="เลือกการ์ด"
+                >
+                  <option value="">พิมพ์การ์ดโปรใหม่ตรงนี้</option>
+                  {customCards.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      ✨ {c.name}
+                    </option>
+                  ))}
+                </select>
+                {broadcastCustom && (
+                  <p className="text-[11px] text-brown-soft">
+                    ส่งการ์ด &quot;{broadcastCustom.name}&quot; ที่สร้างไว้ ({describeSchedule(broadcastCustom.schedule)}) ·
+                    ส่งหลายคนพร้อมกัน {"{customer}"} / {"{cat}"} จะเป็น &quot;คุณลูกค้า&quot; / &quot;น้องๆ&quot; ·{" "}
+                    <a href={`/admin/cards/custom?id=${encodeURIComponent(broadcastCustom.id)}`} className="font-bold underline">
+                      แก้การ์ด
+                    </a>
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {!broadcastCustom && (<>
           {/* ── ข้อความ ── */}
           <section>
             <SectionLabel>Message · ข้อความ</SectionLabel>
@@ -910,6 +956,7 @@ export default function PromosAdminPage() {
               </div>
             </div>
           </details>
+          </>)}
 
           <button
             type="button"

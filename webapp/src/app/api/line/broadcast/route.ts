@@ -16,6 +16,8 @@ import { buildPromoFlex, multicastLineMessage } from "@/lib/line";
 import { getLineCredentials, getAppUrlFromEnv } from "@/lib/line-config";
 import { TIER_LABELS } from "@/lib/customer-tier";
 import { getSiteConfig } from "@/lib/config-store";
+import { customCardProblem, readCustomCards, type CustomCard } from "@/lib/custom-cards";
+import { buildCustomCardMessage } from "@/lib/custom-cards-server";
 
 // สิทธิ์ถูกตรวจที่ middleware ด้วยคุกกี้ที่เซ็นชื่อแล้ว — ตรวจซ้ำที่นี่กันพลาด
 // (ของเดิมเทียบกับ NEXT_PUBLIC_ADMIN_CODE ซึ่งถูกฝังไปในไฟล์ JS ฝั่งเบราว์เซอร์)
@@ -127,7 +129,17 @@ export async function POST(req: NextRequest) {
     : undefined;
   const actions = parseBroadcastActions(body.actions);
 
-  if (!title || !message) {
+  // ส่งการ์ดที่ร้านสร้างเอง (ปรับแต่งการ์ด LINE › การ์ดที่สร้างเอง) แทนการ์ดโปรแบบพิมพ์สด
+  let customCard: CustomCard | undefined;
+  if (body.customCardId) {
+    const cfg = await getSiteConfig();
+    customCard = readCustomCards(cfg.customCards).find((c) => c.id === String(body.customCardId) && c.active);
+    if (!customCard) return NextResponse.json({ error: "ไม่พบการ์ดนี้ หรือการ์ดถูกปิดอยู่" }, { status: 404 });
+    const problem = customCardProblem(customCard);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
+
+  if (!customCard && (!title || !message)) {
     return NextResponse.json(
       { error: "กรอกหัวข้อและข้อความ" },
       { status: 400 }
@@ -158,7 +170,10 @@ export async function POST(req: NextRequest) {
   const buttons = buildBroadcastButtons(actions, creds?.liffId);
 
   try {
-    const flex = buildPromoFlex({
+    // ส่งหลายคนพร้อมกัน = ข้อความเดียวกันทุกคน → {customer}/{cat} ใช้คำกลางๆ (คุณลูกค้า / น้องๆ)
+    const flex = customCard
+      ? await buildCustomCardMessage(customCard, { shop: (await getSiteConfig()).business.name })
+      : buildPromoFlex({
       title,
       body: message,
       imageUrl,
