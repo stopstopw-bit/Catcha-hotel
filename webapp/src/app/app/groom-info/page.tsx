@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useLiff } from "@/components/LiffProvider";
 import { useConfig } from "@/components/ConfigProvider";
 import { isOtherOption, otherTextKey, pickedOther, resolveGroomForm, type GroomField } from "@/lib/groom-form";
-import { COMBINED_SHAVE_KEY, combinedBathFields, combinedBathHidden, resolveStayForm } from "@/lib/stay-form";
+import { combinedBathFields, combinedBathHidden, resolveStayForm } from "@/lib/stay-form";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { BTN_PRIMARY, PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/ui";
@@ -111,14 +111,14 @@ function GroomInfoContent() {
   // ส่วนอาบน้ำของฟอร์มรวม — ตัดข้อที่ซ้ำ/รวมข้อให้สั้นที่สุด (ดู combinedBathFields)
   const bathFieldsFor = useMemo(() => {
     const make = (knownAllergy: boolean) =>
-      combinedBathFields(groomFields, { knownAllergy, en: locale === "en" }).map((fd) => ({
+      combinedBathFields(groomFields, { knownAllergy }).map((fd) => ({
         ...fd,
         key: BATH_PREFIX + fd.key,
       }));
     const all = make(false);
     const noAllergy = make(true);
     return (knownAllergy: boolean) => (knownAllergy ? noAllergy : all);
-  }, [groomFields, locale]);
+  }, [groomFields]);
   const bathAnswersOf = (f: CatForm) =>
     Object.fromEntries(
       Object.entries(f.answers)
@@ -214,11 +214,7 @@ function GroomInfoContent() {
       prev.map((f, i) => {
         if (i !== idx) return f;
         const cur = (f.answers[key] as string[]) || [];
-        let next = cur.includes(optKey) ? cur.filter((x) => x !== optKey) : [...cur, optKey];
-        // ข้อไถขน (ฟอร์มรวม): "ไม่ไถ" เลือกคู่กับตำแหน่งอื่นไม่ได้
-        if (key === BATH_PREFIX + COMBINED_SHAVE_KEY && !cur.includes(optKey)) {
-          next = optKey === "none" ? ["none"] : next.filter((x) => x !== "none");
-        }
+        const next = cur.includes(optKey) ? cur.filter((x) => x !== optKey) : [...cur, optKey];
         return { ...f, answers: { ...f.answers, [key]: next } };
       })
     );
