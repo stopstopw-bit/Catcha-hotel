@@ -14,6 +14,7 @@
  */
 import { aiProvider, generateAiText } from "./ai-text";
 import { cardTextToEnglish } from "./card-en";
+import { enPosterUrl } from "./en-posters";
 
 export type CardLang = "th" | "en";
 
@@ -231,5 +232,16 @@ export async function translateMessagesInfo<T>(
 
 /** ข้อความชุดนี้สำหรับภาษานี้ */
 export async function localizeMessages<T>(messages: T[], lang: CardLang): Promise<T[]> {
-  return lang === "en" ? translateMessages(messages) : messages;
+  return lang === "en" ? translateMessages(messages.map(enImage)) : messages;
+}
+
+/** ข้อความรูป (เช่นรูปพร้อมการ์ดขอแบบสอบถาม) — ลูกค้าอังกฤษได้รูปฉบับอังกฤษ ถ้ามีคู่กัน */
+function enImage<T>(m: T): T {
+  const x = m as { type?: string; originalContentUrl?: string; previewImageUrl?: string };
+  if (x?.type !== "image" || !x.originalContentUrl) return m;
+  return {
+    ...x,
+    originalContentUrl: enPosterUrl(x.originalContentUrl),
+    previewImageUrl: x.previewImageUrl ? enPosterUrl(x.previewImageUrl) : x.previewImageUrl,
+  } as T;
 }

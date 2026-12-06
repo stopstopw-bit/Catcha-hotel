@@ -32,6 +32,10 @@ export const EN_POSTERS: Record<string, string> = {
   "/info/rewards.jpg": `${D}/rewards.jpg`,
   "/info/rewards-v2.jpg": `${D}/rewards.jpg`,
   "/catalog/services/points.jpg": `${D}/rewards.jpg`,
+  // รูปที่ส่งไปพร้อมการ์ดขอแบบสอบถาม (เจ้าของทำมาให้ 2026-12-06)
+  "/info/stay-info-card.jpg": `${D}/stay-info-card.jpg`,
+  "/info/stay-bath-info-card.jpg": `${D}/stay-bath-info-card.jpg`,
+  "/info/groom-info-card.jpg": `${D}/groom-info-card.jpg`,
   // รับ-ส่ง
   "/info/transport.jpg": `${D}/transport.jpg`,
   "/catalog/services/transport.jpg": `${D}/transport.jpg`,
@@ -66,4 +70,12 @@ export function posterFor(src: string, locale: Locale | string | undefined, en?:
   if (!src) return src;
   const path = src.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
   return EN_POSTERS[path] ?? src;
+}
+
+/** URL รูปเต็ม (https://…/info/x.jpg) → URL รูปอังกฤษคู่กัน (โดเมนเดิม) · ไม่มีคู่ = คืนค่าเดิม */
+export function enPosterUrl(url: string): string {
+  const m = /^(https?:\/\/[^/]+)?([^?#]*)/.exec(url);
+  const path = m?.[2] ?? "";
+  const en = EN_POSTERS[path];
+  return en ? `${m?.[1] ?? ""}${en}` : url;
 }
