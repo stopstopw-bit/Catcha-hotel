@@ -144,6 +144,8 @@ export type AutomationConfig = {
   receiptOnPaidEnabled?: boolean;
   /** ลูกค้าส่งสลิปในแชท LINE → ตรวจกับธนาคาร (EasySlip) ลงบิล + ส่งใบเสร็จเอง — ไม่มีค่า = เปิด (ทำงานเมื่อใส่คีย์ EasySlip แล้ว) ดู src/lib/slip-auto.ts */
   slipAutoEnabled?: boolean;
+  /** อ่าน QR ในรูปเองก่อน — รูปไม่มี QR สลิป (รูปแมว ฯลฯ) ไม่ส่ง EasySlip ไม่เสียโควต้า · ไม่มีค่า = เปิด */
+  slipQrPrecheck?: boolean;
   /** ส่งการ์ดสอบถามประวัติน้องก่อนอาบน้ำ (พ่วงกับยืนยันนัด) */
   groomInfoEnabled: boolean;
   /**

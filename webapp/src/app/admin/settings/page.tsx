@@ -2644,6 +2644,18 @@ function AutomationTab({
           <br />
           ต้องใส่ EASYSLIP_API_KEY ใน Vercel ก่อน และเพิ่มบัญชีรับเงินของร้านไว้ใน EasySlip (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง)
         </p>
+        {form.slipAutoEnabled !== false && (
+          <div className="mt-2">
+            <Toggle
+              label="ส่งให้ EasySlip ตรวจเฉพาะรูปที่มี QR สลิป"
+              checked={form.slipQrPrecheck !== false}
+              onChange={(v) => set({ slipQrPrecheck: v })}
+            />
+            <p className="mt-1 text-[10px] text-brown-soft">
+              ระบบอ่าน QR ในรูปเองก่อน (ฟรี) รูปแมว/รูปทั่วไปที่ไม่มี QR สลิปจะไม่ถูกส่งไปตรวจ ไม่เสียโควต้า · ปิด = ส่งทุกรูปของลูกค้าที่มีบิลค้าง
+            </p>
+          </div>
+        )}
         {form.slipAutoEnabled !== false && <EasySlipQuotaLine />}
       </div>
 
