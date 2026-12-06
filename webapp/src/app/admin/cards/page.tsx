@@ -2088,7 +2088,7 @@ export default function CardsStudioPage() {
             />
           )}
           {/* ── รูปที่ส่งไปพร้อมการ์ดขอแบบสอบถาม (LINE) ── */}
-          {activeKey === "intake" &&
+          {(activeKey === "intake" || activeKey === "prestay") &&
             (
               [
                 {
@@ -2107,7 +2107,10 @@ export default function CardsStudioPage() {
                   hint: "ส่งทาง LINE ไปก่อนการ์ด เมื่อการ์ดขอ \"ประวัติก่อนอาบน้ำ\" (ลูกค้าที่ตอบแล้วไม่ได้ซ้ำ) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
                 },
               ] as const
-            ).map((p) => (
+            )
+              // การ์ดเตรียมตัวก่อนเข้าพัก = นัดเข้าพักเท่านั้น → โชว์รูปเข้าพัก 2 ชุด (แก้ที่นี่ = แก้ที่การ์ดรวมขอข้อมูลด้วย)
+              .filter((p) => activeKey === "intake" || p.key !== "groomCard")
+              .map((p) => (
               <FormPosterEditor
                 key={p.key}
                 title={p.title}
@@ -2474,6 +2477,26 @@ export default function CardsStudioPage() {
             <RegisterFormPreview value={registerForm} />
           ) : (
             <div className="rounded-2xl bg-[#8cabd8] p-4">
+              {/* รูปที่ส่งไปก่อนการ์ด (ลูกค้าที่ยังไม่ได้ตอบแบบสอบถามก่อนเข้าพัก) — ให้เห็นเหมือนใน LINE */}
+              {(activeKey === "prestay" || activeKey === "intake") &&
+                resolveFormPosters(formPosters, "stayCard").length > 0 && (
+                  <div className="mb-3 space-y-2">
+                    {resolveFormPosters(formPosters, "stayCard")
+                      .slice(0, 2)
+                      .map((src, i) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={`${src}-${i}`}
+                          src={src}
+                          alt="รูปที่ส่งไปก่อนการ์ด"
+                          className="max-w-[220px] rounded-2xl shadow"
+                        />
+                      ))}
+                    <p className="text-[10px] font-bold text-white/90">
+                      ↑ รูปนี้ส่งไปก่อนการ์ด เฉพาะลูกค้าที่ยังไม่ได้ตอบแบบสอบถามก่อนเข้าพัก
+                    </p>
+                  </div>
+                )}
               <Preview meta={meta} st={st} texts={texts} />
             </div>
           )}
