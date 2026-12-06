@@ -35,6 +35,7 @@ import {
 import { roomOn, roomSummary } from "@/lib/room-segments";
 import { RoomClosureSheet } from "@/components/RoomClosureSheet";
 import { RoomMoveSheet } from "@/components/RoomMoveSheet";
+import { AddCatsSheet } from "@/components/AddCatsSheet";
 import { BOOKING_STATUS_LABELS, type BookingStatus } from "@/lib/business";
 import { effectiveBookingStatus } from "@/lib/booking-status";
 import { GROOM_PROGRAMS, resolveGroomPrograms, type GroomProgram } from "@/lib/grooming-prices";
@@ -799,6 +800,8 @@ export function BookingCalendar() {
   // เก็บเป็นรหัสนัด แล้วดึงข้อมูลสดจาก bookings ทุกครั้ง — ลบ/แก้ไขรายตัวแล้วแผ่นนี้ค้างไว้
   // พร้อมข้อมูลใหม่ แก้ต่อได้เลย ปิดเองเมื่อไม่เหลือนัดในบ้านนี้แล้ว
   const [managingIds, setManagingIds] = useState<string[] | null>(null);
+  // แผ่นเพิ่มแมวเข้านัดเดิม (เลือกจากรายชื่อลูกค้า)
+  const [addingTo, setAddingTo] = useState<CalendarDay[] | null>(null);
   const setManaging = (group: CalendarDay[] | null) => setManagingIds(group ? group.map((x) => x.id) : null);
   const [zoomSignature, setZoomSignature] = useState<string | null>(null);
   // นัดที่บิลจ่ายจบแล้ว (รายงานขึ้นมาจาก BillButton) — ติดป้าย "จบเคส" ให้เห็นชัดทั้งการ์ด
@@ -1254,17 +1257,12 @@ export function BookingCalendar() {
     await run();
   };
 
-  /** เพิ่มแมวอีกตัวเข้านัดเดียวกัน (บ้านเดียวกัน วัน/เวลา/ห้องเดียวกัน) โดยไม่ต้องไปกรอกจองใหม่ทั้งฟอร์ม */
-  const addCatToGroup = async (group: CalendarDay[]) => {
+  /** เพิ่มแมวอีกตัวเข้านัดเดียวกัน (บ้านเดียวกัน วัน/เวลา/ห้องเดียวกัน) โดยไม่ต้องไปกรอกจองใหม่ทั้งฟอร์ม
+   *  เปิดแผ่นให้ติ๊กเลือกน้องจากรายชื่อลูกค้า (พิมพ์ชื่อใหม่ก็ได้) */
+  const addCatToGroup = (group: CalendarDay[]) => setAddingTo(group);
+  const addCatsToGroup = async (group: CalendarDay[], picked: string[]) => {
     const b = group[0];
-    const input = prompt(
-      `เพิ่มน้องแมวเข้านัดของ ${b.customerName}
-(ใส่ชื่อ — หลายตัวคั่นด้วย , )`
-    );
-    const names = (input || "")
-      .split(",")
-      .map((n) => n.trim())
-      .filter((n) => n && !group.some((g) => g.catName === n));
+    const names = picked.filter((n) => n && !group.some((g) => g.catName === n));
     if (names.length === 0) return;
     const results = await Promise.all(
       names.map((catName) =>
@@ -1293,6 +1291,7 @@ export function BookingCalendar() {
     );
     if (results.every(Boolean)) toast(`เพิ่ม ${names.join(", ")} เข้านัดแล้ว ✔️`, "success");
     else toast("เพิ่มบางตัวไม่สำเร็จ", "error");
+    setAddingTo(null);
     load();
   };
 
@@ -1766,6 +1765,15 @@ export function BookingCalendar() {
             const done = await cancelGroup(list);
             if (done && list.length >= managing.length) setManaging(null);
           }}
+        />
+      )}
+      {addingTo && addingTo.length > 0 && (
+        <AddCatsSheet
+          customerId={addingTo[0].customerId}
+          customerName={addingTo[0].customerName}
+          taken={addingTo.map((x) => x.catName)}
+          onClose={() => setAddingTo(null)}
+          onSubmit={(names) => addCatsToGroup(addingTo, names)}
         />
       )}
       {editing && (
