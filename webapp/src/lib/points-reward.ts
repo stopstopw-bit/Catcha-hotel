@@ -1,4 +1,5 @@
 import type { PointsRewardConfig } from "./config-types";
+import { POINTS_REWARDS } from "./business";
 
 /** อ่านจำนวนเงินส่วนลดจากชื่อรางวัล เช่น "คูปองส่วนลด 50 บาท" → 50 (ไม่เจอ = 0) */
 export function parseDiscountBaht(label: string): number {
@@ -37,4 +38,42 @@ export function rewardImageUrl(
 ): string | undefined {
   if (tier.imageCustom && tier.imageUrl) return tier.imageUrl;
   return BUILT_IN_REWARD_IMAGES[tier.points] || tier.imageUrl || undefined;
+}
+
+/** ชุดรางวัลเดิม (ก่อน 2026-12-06): แต้ม → ส่วนลด (บาท) */
+const LEGACY_COUPONS: Record<string, [number, number]> = {
+  coupon50: [10, 50],
+  coupon100: [20, 100],
+  coupon200: [30, 200],
+  coupon500: [40, 500],
+};
+
+/**
+ * ร้านยังใช้ชุดรางวัลเดิมแบบไม่ได้แก้อะไร (treat + ส่วนลด 50/100/200/500) → เปลี่ยนเป็นชุดใหม่
+ * ตามรูป Meow Points (10=30 20=60 30=100 40=150 50=200) · ถ้าร้านแก้รางวัลเองไปแล้ว ไม่แตะ
+ * ทำตอนอ่าน config — กดบันทึกในตั้งค่าเมื่อไหร่ ชุดใหม่ก็ถูกเก็บถาวร
+ */
+export function upgradeLegacyPointsRewards(
+  rewards: PointsRewardConfig[] | undefined
+): PointsRewardConfig[] | undefined {
+  if (!Array.isArray(rewards) || rewards.length !== 5) return rewards;
+  const ids = rewards.map((r) => r.id).sort().join(",");
+  if (ids !== "coupon100,coupon200,coupon50,coupon500,treat") return rewards;
+  const legacy = rewards.every((r) => {
+    if (r.id === "treat") return r.points === 5;
+    const [pts, baht] = LEGACY_COUPONS[r.id] || [];
+    return r.points === pts && rewardDiscountBaht(r) === baht;
+  });
+  if (!legacy) return rewards;
+  const treat = rewards.find((r) => r.id === "treat")!;
+  return POINTS_REWARDS.map((d) =>
+    d.id === "treat"
+      ? treat
+      : {
+          id: d.id,
+          points: d.points,
+          reward: { ...d.reward },
+          ...("discount" in d ? { discount: d.discount } : {}),
+        }
+  );
 }

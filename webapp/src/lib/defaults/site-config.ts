@@ -93,6 +93,7 @@ export function getDefaultSiteConfig(): SiteConfig {
         id: r.id,
         points: r.points,
         reward: { ...r.reward },
+        ...("discount" in r ? { discount: r.discount } : {}),
       })),
       grooming: {
         menus: JSON.parse(JSON.stringify(GROOM_MENUS)),

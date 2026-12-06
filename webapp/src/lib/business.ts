@@ -267,27 +267,38 @@ export const POINTS_REWARDS = [
   {
     id: "treat",
     points: 5,
-    reward: { th: "ทรีทเหลวพรีเมียม 1 ซอง หรือของเล่นแมว", en: "Premium treat or cat toy" },
+    reward: { th: "ขนมแมวเลียพรีเมียม 1 ซอง หรือของเล่นแมว", en: "Premium treat or cat toy" },
+  },
+  // ชุดส่วนลดใหม่ตามรูป Meow Points (เจ้าของร้านเลือก 2026-12-06) — เดิม 10=50 20=100 30=200 40=500
+  {
+    id: "coupon30",
+    points: 10,
+    reward: { th: "คูปองส่วนลด 30 บาท", en: "30 THB coupon" },
+    discount: 30,
   },
   {
-    id: "coupon50",
-    points: 10,
-    reward: { th: "คูปองส่วนลด 50 บาท", en: "50 THB coupon" },
+    id: "coupon60",
+    points: 20,
+    reward: { th: "คูปองส่วนลด 60 บาท", en: "60 THB coupon" },
+    discount: 60,
   },
   {
     id: "coupon100",
-    points: 20,
+    points: 30,
     reward: { th: "คูปองส่วนลด 100 บาท", en: "100 THB coupon" },
+    discount: 100,
+  },
+  {
+    id: "coupon150",
+    points: 40,
+    reward: { th: "คูปองส่วนลด 150 บาท", en: "150 THB coupon" },
+    discount: 150,
   },
   {
     id: "coupon200",
-    points: 30,
+    points: 50,
     reward: { th: "คูปองส่วนลด 200 บาท", en: "200 THB coupon" },
-  },
-  {
-    id: "coupon500",
-    points: 40,
-    reward: { th: "คูปองส่วนลด 500 บาท", en: "500 THB coupon" },
+    discount: 200,
   },
 ] as const;
 
