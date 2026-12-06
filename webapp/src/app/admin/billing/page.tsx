@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PosPanel } from "@/components/PosPanel";
 import { useConfig } from "@/components/ConfigProvider";
 import { isFeatureOn } from "@/lib/features";
-import { rewardDiscountBaht } from "@/lib/points-reward";
+import { rewardDiscountBaht, rewardImageUrl } from "@/lib/points-reward";
 import type { PosProduct } from "@/lib/pos-store";
 import { SERVICE_PRESETS, type ServicePreset } from "@/lib/service-presets";
 import { CustomerSendButtons } from "@/components/CustomerSendButtons";
@@ -75,7 +75,7 @@ type Customer = {
 };
 
 /** รางวัลแลกแต้มที่เป็นส่วนลดเงิน (ใช้หักบิลได้) */
-type PointReward = { id: string; points: number; name: string; value: number };
+type PointReward = { id: string; points: number; name: string; value: number; image?: string };
 
 type Promo = {
   id: string;
@@ -698,8 +698,21 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
     if (config?.payment) setPay(config.payment);
     setPointRewards(
       config && isFeatureOn(config, "points")
-        ? ((config.pointsRewards || []) as { id: string; points: number; reward: { th: string; en: string }; discount?: number }[])
-            .map((r) => ({ id: r.id, points: r.points, name: r.reward?.th || "", value: rewardDiscountBaht(r) }))
+        ? ((config.pointsRewards || []) as {
+            id: string;
+            points: number;
+            reward: { th: string; en: string };
+            discount?: number;
+            imageUrl?: string;
+            imageCustom?: boolean;
+          }[])
+            .map((r) => ({
+              id: r.id,
+              points: r.points,
+              name: r.reward?.th || "",
+              value: rewardDiscountBaht(r),
+              image: rewardImageUrl(r),
+            }))
             .filter((r) => r.value > 0 && r.points > 0)
             .sort((a, b) => a.points - b.points)
         : []
@@ -1822,7 +1835,11 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
                   }}
                   className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-catcha-sm bg-paper px-3.5 py-2.5 text-left disabled:opacity-40"
                 >
-                  <span className="min-w-0">
+                  {r.image && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.image} alt="" className="h-12 w-[72px] shrink-0 rounded-lg bg-card object-contain" />
+                  )}
+                  <span className="min-w-0 flex-1">
                     <span className="block text-sm font-extrabold text-catcha-chocolate">
                       ลด {r.value.toLocaleString()} ฿
                     </span>
@@ -3187,8 +3204,12 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
                       type="button"
                       disabled={short || !!redeeming}
                       onClick={() => redeemPointsInForm(r)}
-                      className="flex min-h-[40px] items-center gap-1 rounded-full bg-paper px-3.5 py-2 text-xs font-bold text-brown-soft disabled:opacity-40"
+                      className="flex min-h-[40px] items-center gap-1.5 rounded-full bg-paper py-1.5 pl-1.5 pr-3.5 text-xs font-bold text-brown-soft disabled:opacity-40"
                     >
+                      {r.image && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={r.image} alt="" className="h-8 w-12 shrink-0 rounded-md bg-card object-contain" />
+                      )}
                       {redeeming === r.id ? "กำลังแลก…" : `${r.points.toLocaleString()} แต้ม → ลด ฿${r.value.toLocaleString()}`}
                     </button>
                   );

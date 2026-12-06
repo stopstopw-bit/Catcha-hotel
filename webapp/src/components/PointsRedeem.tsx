@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { useLocale } from "@/components/LocaleProvider";
 import { useLiff } from "@/components/LiffProvider";
 import { Icon } from "@/components/Icon";
+import { rewardImageUrl } from "@/lib/points-reward";
 
 export function PointsRedeem({
   compact = false,
@@ -123,10 +124,10 @@ export function PointsRedeem({
                 canRedeem ? "border-catcha-line" : "border-catcha-line/50 opacity-75"
               }`}
             >
-              {tier.imageUrl && (
+              {rewardImageUrl(tier) && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={tier.imageUrl}
+                  src={rewardImageUrl(tier)}
                   alt={tier.reward[locale]}
                   className="h-auto max-h-48 w-full bg-honey/10 object-contain"
                 />
