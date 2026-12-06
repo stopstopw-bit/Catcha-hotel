@@ -29,15 +29,31 @@ export const BUILT_IN_REWARD_IMAGES: Record<number, string> = {
   50: "/rewards/points-50.jpg",
 };
 
+/** ชุดภาษาอังกฤษ (เจ้าของส่งมา 2026-12-06) — ลูกค้าที่ใช้ภาษาอังกฤษเห็นรูปนี้แทน */
+export const BUILT_IN_REWARD_IMAGES_EN: Record<number, string> = {
+  5: "/rewards/en/points-5.jpg",
+  10: "/rewards/en/points-10.jpg",
+  20: "/rewards/en/points-20.jpg",
+  30: "/rewards/en/points-30.jpg",
+  40: "/rewards/en/points-40.jpg",
+  50: "/rewards/en/points-50.jpg",
+};
+
 /**
  * รูปที่จะโชว์ของรางวัลนี้ — ถ้าร้านอัปโหลดรูปเองในตั้งค่า (imageCustom) ใช้รูปนั้น
  * ไม่งั้นใช้รูปชุดใหม่ตามจำนวนแต้ม · ไม่มีทั้งคู่ค่อยใช้รูปเก่าที่เคยตั้งไว้
  */
 export function rewardImageUrl(
-  tier: Pick<PointsRewardConfig, "points" | "imageUrl" | "imageCustom">
+  tier: Pick<PointsRewardConfig, "points" | "imageUrl" | "imageCustom">,
+  locale: "th" | "en" = "th"
 ): string | undefined {
   if (tier.imageCustom && tier.imageUrl) return tier.imageUrl;
-  return BUILT_IN_REWARD_IMAGES[tier.points] || tier.imageUrl || undefined;
+  return (
+    (locale === "en" ? BUILT_IN_REWARD_IMAGES_EN[tier.points] : undefined) ||
+    BUILT_IN_REWARD_IMAGES[tier.points] ||
+    tier.imageUrl ||
+    undefined
+  );
 }
 
 /** ชุดรางวัลเดิม (ก่อน 2026-12-06): แต้ม → ส่วนลด (บาท) */

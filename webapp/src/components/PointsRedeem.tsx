@@ -124,10 +124,10 @@ export function PointsRedeem({
                 canRedeem ? "border-catcha-line" : "border-catcha-line/50 opacity-75"
               }`}
             >
-              {rewardImageUrl(tier) && (
+              {rewardImageUrl(tier, locale) && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={rewardImageUrl(tier)}
+                  src={rewardImageUrl(tier, locale)}
                   alt={tier.reward[locale]}
                   className="h-auto max-h-48 w-full bg-honey/10 object-contain"
                 />
