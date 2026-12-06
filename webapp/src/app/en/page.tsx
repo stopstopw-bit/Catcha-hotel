@@ -6,6 +6,7 @@ import Image from "next/image";
 import { LangLink, RememberLang } from "@/components/LangLink";
 import { BUSINESS } from "@/lib/business";
 import { getSiteConfig } from "@/lib/config-store";
+import PublicPointsRewards from "@/components/PublicPointsRewards";
 import { resolveGroomPrograms } from "@/lib/grooming-prices";
 import SiteFooter from "@/components/SiteFooter";
 import { getAppUrl } from "@/lib/app-url";
@@ -202,9 +203,11 @@ export default async function EnglishPage() {
       <p className="mt-2 text-sm leading-relaxed text-brown-soft">
         Sign up as a member on LINE, collect points every visit and redeem them for treats or discounts.
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-4">
+        <PublicPointsRewards locale="en" />
+      </div>
+      <div className="mx-auto mt-4 max-w-sm">
         <EnPoster src="/catalog/en/new-member.jpg" alt="New member: get 5% off when you sign up and leave a review on Google Maps" />
-        <EnPoster src="/catalog/en/rewards.jpg" alt="Stay more, earn more: collect points and redeem rewards for grooming or cat hotel services" />
       </div>
 
       <h2 className="mt-10 text-lg font-extrabold text-catcha-chocolate">Pick-up &amp; delivery</h2>
