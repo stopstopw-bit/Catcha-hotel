@@ -4,11 +4,12 @@
  * register: โชว์ด้านบนฟอร์มสมัครสมาชิก
  * ยังไม่เคยตั้ง = ใช้รูปเริ่มต้นของร้าน · ตั้งเป็นรายการว่าง = ไม่มีหน้ารูป เข้าคำถามเลย
  * groomEn/stayEn/registerEn = ชุดรูปของลูกค้าภาษาอังกฤษ · ยังไม่เคยตั้ง = ใช้รูปไทยแปลงเป็นรูปอังกฤษที่มีคู่กัน
+ * stayCard / groomCard = รูปที่ส่งทาง LINE ไปก่อนการ์ดขอแบบสอบถาม (ก่อนเข้าพัก / ก่อนอาบน้ำ) — ดู intake-card-images.ts
  */
 import { posterFor } from "@/lib/en-posters";
 
-export type FormPosterBaseKey = "groom" | "stay" | "register";
-export type FormPosterKey = FormPosterBaseKey | "groomEn" | "stayEn" | "registerEn";
+export type FormPosterBaseKey = "groom" | "stay" | "register" | "stayCard" | "groomCard";
+export type FormPosterKey = FormPosterBaseKey | "groomEn" | "stayEn" | "registerEn" | "stayCardEn" | "groomCardEn";
 
 /** null = กลับไปใช้รูปเริ่มต้น (ส่ง null ตอนบันทึกเพื่อลบค่าที่ร้านเคยตั้ง) */
 export type FormPostersConfig = Partial<Record<FormPosterKey, string[] | null>>;
@@ -17,6 +18,8 @@ export const DEFAULT_FORM_POSTERS: Record<FormPosterBaseKey, string[]> = {
   groom: ["/catalog/grooming/bath-prep.jpg"],
   stay: ["/info/stay-conditions.jpg"],
   register: [],
+  stayCard: ["/info/stay-info-card.jpg"],
+  groomCard: ["/info/groom-info-card.jpg"],
 };
 
 function clean(list: string[]): string[] {

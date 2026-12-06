@@ -2087,6 +2087,40 @@ export default function CardsStudioPage() {
               }}
             />
           )}
+          {/* ── รูปที่ส่งไปพร้อมการ์ดขอแบบสอบถาม (LINE) ── */}
+          {activeKey === "intake" &&
+            (
+              [
+                {
+                  key: "stayCard",
+                  title: "รูปที่ส่งไปพร้อมการ์ด — นัดเข้าพัก",
+                  hint: "ส่งทาง LINE ไปก่อนการ์ด เมื่อการ์ดขอ \"ข้อมูลก่อนเข้าพัก\" (ลูกค้าที่ตอบแล้วไม่ได้ซ้ำ) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
+                },
+                {
+                  key: "groomCard",
+                  title: "รูปที่ส่งไปพร้อมการ์ด — นัดอาบน้ำ",
+                  hint: "ส่งทาง LINE ไปก่อนการ์ด เมื่อการ์ดขอ \"ประวัติก่อนอาบน้ำ\" (ลูกค้าที่ตอบแล้วไม่ได้ซ้ำ) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
+                },
+              ] as const
+            ).map((p) => (
+              <FormPosterEditor
+                key={p.key}
+                title={p.title}
+                hint={p.hint}
+                emptyText="ยังไม่มีรูป — ส่งแค่การ์ด"
+                images={resolveFormPosters(formPosters, p.key)}
+                isDefault={!Array.isArray(formPosters[p.key])}
+                hasDefault
+                onChange={(next) => {
+                  setFormPosters((prev) => ({ ...prev, [p.key]: next }));
+                  setDirty(true);
+                }}
+                onUseDefault={() => {
+                  setFormPosters((prev) => ({ ...prev, [p.key]: null }));
+                  setDirty(true);
+                }}
+              />
+            ))}
           {posterKey && (
             <FormPosterEditor
               title="🇬🇧 รูปในฟอร์ม — ลูกค้าภาษาอังกฤษ"
