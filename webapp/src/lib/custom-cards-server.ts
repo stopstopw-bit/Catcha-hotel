@@ -81,13 +81,14 @@ function anchorDate(b: StoredBooking, anchor: "start" | "end") {
 }
 
 /**
- * ส่งการ์ดอัตโนมัติของชั่วโมงนี้ — วนทุกการ์ดที่เปิดส่งอัตโนมัติและตั้งชั่วโมงตรงกับตอนนี้
+ * ส่งการ์ดอัตโนมัติ — วนทุกการ์ดที่เปิดส่งอัตโนมัติและถึงเวลาส่งของวันนี้แล้ว (ชั่วโมงที่ตั้ง ≤ ตอนนี้)
+ * รอบไหนพลาดไป รอบถัดไปของวันเดียวกันส่งตามให้ · ส่งแล้วจดไว้ ไม่ส่งซ้ำ
  * dry = นับอย่างเดียว ไม่ส่งจริง (ทดสอบ)
  */
 export async function runCustomCardSchedule(today: string, hour: number, opts: { dry?: boolean } = {}) {
   const cfg = await getSiteConfig();
   const cards = readCustomCards(cfg.customCards).filter(
-    (c) => c.active && c.schedule?.enabled && c.schedule.hour === hour && !customCardProblem(c)
+    (c) => c.active && c.schedule?.enabled && c.schedule.hour <= hour && !customCardProblem(c)
   );
   if (!cards.length) return { cards: 0, sent: 0, failed: 0 };
 
