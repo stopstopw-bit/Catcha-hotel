@@ -16,7 +16,7 @@ export type FormPostersConfig = Partial<Record<FormPosterKey, string[] | null>>;
 
 export const DEFAULT_FORM_POSTERS: Record<FormPosterBaseKey, string[]> = {
   groom: ["/catalog/grooming/bath-prep.jpg"],
-  stay: ["/info/stay-conditions.jpg"],
+  stay: ["/info/stay-guide.jpg"],
   register: [],
   stayCard: ["/info/stay-info-card.jpg"],
   stayBathCard: ["/info/stay-bath-info-card.jpg"],
