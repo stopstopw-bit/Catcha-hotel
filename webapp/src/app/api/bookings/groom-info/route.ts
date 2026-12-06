@@ -17,7 +17,7 @@ import { parseGroomInfo, groomInfoSummary } from "@/lib/groom-info";
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
 import { isOtherOption, otherTextKey, pickedOther, resolveGroomForm } from "@/lib/groom-form";
-import { BATH_SHARED_WITH_STAY, resolveStayForm } from "@/lib/stay-form";
+import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
 import { requireCustomerSession, noCustomerSessionResponse } from "@/lib/customer-session";
 
 type Kind = "groom" | "stay";
@@ -87,6 +87,8 @@ async function getHandler(req: NextRequest) {
     info: parseGroomInfo(stored),
     // ตอบโรคประจำตัวไว้แล้วตอนสมัครสมาชิก → ฟอร์มก่อนเข้าพักไม่ถามซ้ำ
     knownMedical: Boolean(t.cat?.medical?.trim()),
+    // ตอบประวัติการแพ้ไว้แล้วตอนสมัคร → ส่วนอาบน้ำของฟอร์มรวมไม่ถามซ้ำ
+    knownAllergy: Boolean(t.cat?.allergy?.trim()),
     withBath: await needsBathPart(t, session.lineUserId),
   });
 }
@@ -121,12 +123,13 @@ async function postHandler(req: NextRequest) {
   const groomFields = resolveGroomForm(cfg.groomForm);
   const groomPayload =
     t.kind === "stay" && body.groomInfo && typeof body.groomInfo === "object" && (await needsBathPart(t, session.lineUserId))
-      ? sanitizeInfo(groomFields, {
-          ...body.groomInfo,
-          ...Object.fromEntries(
-            Object.entries(BATH_SHARED_WITH_STAY).map(([g, st]) => [g, (info as Record<string, unknown>)[st]])
-          ),
-        })
+      ? sanitizeInfo(
+          groomFields,
+          combinedBathToGroom(body.groomInfo as Record<string, unknown>, info as Record<string, unknown>, {
+            medical: t.cat?.medical,
+            allergy: t.cat?.allergy,
+          })
+        )
       : null;
 
   let res: { ok: boolean; error?: string };
@@ -171,7 +174,7 @@ async function postHandler(req: NextRequest) {
         ...groomInfoSummary(payload, fields),
         // ข้อที่ถามครั้งเดียวขึ้นแล้วด้านบน — ไม่ซ้ำ
         ...(groomPayload
-          ? groomInfoSummary(groomPayload, groomFields.filter((f) => !(f.key in BATH_SHARED_WITH_STAY)))
+          ? groomInfoSummary(groomPayload, groomFields.filter((f) => !(f.key in BATH_SHARED_WITH_STAY) && !COMBINED_BATH_DERIVED.includes(f.key)))
           : {}),
       }
     )
