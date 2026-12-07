@@ -54,9 +54,14 @@ export function TodayCustomers() {
             {redCount ? <span className="font-bold text-red-600"> · ต้องระวัง {redCount} เรื่อง</span> : null}
           </p>
         </div>
-        <Link href="/admin/schedule" className="text-xs font-bold text-latte-deep">
-          ดูตารางนัด
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link href="/admin/schedule/care-sheet" className="text-xs font-bold text-latte-deep">
+            พิมพ์เช็กลิสต์
+          </Link>
+          <Link href="/admin/schedule" className="text-xs font-bold text-latte-deep">
+            ดูตารางนัด
+          </Link>
+        </div>
       </div>
 
       {error && (
