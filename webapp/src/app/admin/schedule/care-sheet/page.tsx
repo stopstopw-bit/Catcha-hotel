@@ -8,13 +8,18 @@ import { EmptyState } from "@/components/ui";
 import { toast } from "@/components/Toast";
 import { useConfig } from "@/components/ConfigProvider";
 import {
+  CARE_KEYWORD_DEFAULTS,
   CARE_SHEET_DEFAULTS,
+  arrangeColumns,
   resolveCareSheet,
   stayDays,
+  type CareCol,
+  type CareKeywordRule,
   type CareSheet,
   type CareSheetCat,
   type CareSheetConfig,
   type CareSheetSection,
+  type ResolvedCareSheet,
 } from "@/lib/care-sheet";
 
 /**
@@ -46,10 +51,10 @@ const SECTION_TONES = ["#FBF1DA", "#EEEDF3", "#E9F0E4", "#F6E9E2"];
 type Col = { key: string; top: string; bottom: string };
 type Group = { label: string; tone: string; cols: Col[] };
 
-function buildGroups(sheet: CareSheet, cfg: Required<CareSheetConfig>): Group[] {
+function buildGroups(sheet: CareSheet, cfg: ResolvedCareSheet): Group[] {
   const groups: Group[] = [];
-  const mealCols = (p: string): Col[] =>
-    cfg.meals.map((m, i) => ({ key: `${p}meal${i}`, top: m.time || "", bottom: m.label }));
+  const asCols = (p: string, list: CareCol[]): Col[] =>
+    list.map((m, i) => ({ key: `${p}k${i}`, top: m.time || "", bottom: m.label }));
   const toilet = (p: string): Col[] => {
     const out: Col[] = [];
     const types = [cfg.trackPoop ? "อึ" : "", cfg.trackPee ? "ฉี่" : ""].filter(Boolean);
@@ -58,16 +63,12 @@ function buildGroups(sheet: CareSheet, cfg: Required<CareSheetConfig>): Group[] 
     return out;
   };
   const multi = sheet.cats.length > 1;
-  if (!cfg.mealsPerCat && cfg.meals.length) groups.push({ label: "อาหาร", tone: "#FBEBC9", cols: mealCols("h") });
+  if (sheet.shared.length)
+    groups.push({ label: multi ? `อาหารของทั้ง ${sheet.cats.length} ตัว` : "อาหาร", tone: "#FBEBC9", cols: asCols("h", sheet.shared) });
   sheet.cats.forEach((c, i) => {
     const p = `c${i}`;
-    const cols: Col[] = [
-      ...(cfg.mealsPerCat ? mealCols(p) : []),
-      ...(cfg.medColumn && c.hasMeds ? [{ key: `${p}med`, top: "", bottom: "ยา" }] : []),
-      ...cfg.extraColumns.map((x, j) => ({ key: `${p}x${j}`, top: "", bottom: x })),
-      ...toilet(p),
-    ];
-    if (cols.length) groups.push({ label: multi ? c.name : "ขับถ่าย / ดูแล", tone: CAT_TONES[i % CAT_TONES.length], cols });
+    const cols: Col[] = [...asCols(p, c.cols), ...toilet(p)];
+    if (cols.length) groups.push({ label: multi ? c.name : "ดูแล / ขับถ่าย", tone: CAT_TONES[i % CAT_TONES.length], cols });
   });
   return groups;
 }
@@ -88,16 +89,32 @@ function Editable({ text, className = "" }: { text: string; className?: string }
   );
 }
 
+/** หลายตัว: หัวข้อที่ตอบเหมือนกันทุกตัวรวมเป็นกล่องเดียว ("อาหารของทั้ง 3 ตัว") ที่เหลือแยกกล่องรายตัว */
+function multiBoxes(cats: CareSheetCat[]): { title: string; lines: string[] }[] {
+  const text = (s?: CareSheetSection) => (s ? s.lines.join(" | ") : "");
+  const titles = Array.from(new Set(cats.flatMap((c) => c.sections.map((s) => s.title))));
+  const common = titles.filter((t) => {
+    const all = cats.map((c) => text(c.sections.find((s) => s.title === t)));
+    return all[0] && all.every((x) => x === all[0]);
+  });
+  const out: { title: string; lines: string[] }[] = common.map((t) => ({
+    title: `${t}ของทั้ง ${cats.length} ตัว`,
+    lines: [text(cats[0].sections.find((s) => s.title === t))],
+  }));
+  for (const c of cats) {
+    const rest = c.sections.filter((s) => !common.includes(s.title));
+    if (rest.length) out.push({ title: c.name, lines: rest.map((s) => `${s.title}: ${text(s)}`) });
+  }
+  return out;
+}
+
 function SummaryBoxes({ sheet }: { sheet: CareSheet }) {
   const multi = sheet.cats.length > 1;
   // AI ย่อแล้ว → ใช้หัวข้อที่ AI จัดให้
   const boxes: { title: string; lines: string[] }[] = sheet.aiSummary
     ? sheet.aiSummary
     : multi
-      ? sheet.cats.map((c: CareSheetCat) => ({
-          title: c.name,
-          lines: c.sections.map((s: CareSheetSection) => `${s.title}: ${s.lines.join(" | ")}`),
-        }))
+      ? multiBoxes(sheet.cats)
       : sheet.cats[0]?.sections.map((s) => ({ title: s.title, lines: [s.lines.join(" | ")] })) || [];
   return (
     <div className="mt-2 space-y-1.5">
@@ -117,12 +134,12 @@ function SummaryBoxes({ sheet }: { sheet: CareSheet }) {
   );
 }
 
-function SheetPage({ sheet, cfg, shop }: { sheet: CareSheet; cfg: Required<CareSheetConfig>; shop: string }) {
+function SheetPage({ sheet, cfg, shop }: { sheet: CareSheet; cfg: ResolvedCareSheet; shop: string }) {
   const days = stayDays(sheet.checkin, sheet.checkout);
   const groups = buildGroups(sheet, cfg);
   const cols = groups.flatMap((g) => g.cols);
   const photos = cfg.showPhotos ? sheet.cats.filter((c) => c.photo) : [];
-  const groomOn = cfg.showGroomTable && cfg.groomItems.length > 0;
+  const groomOn = sheet.groomItems.length > 0;
   return (
     <div className="care-page mx-auto w-[794px] bg-white px-[40px] pb-[32px] pt-[30px] text-[#333] shadow-catcha-sm print:shadow-none print:[print-color-adjust:exact]">
       {/* หัวใบ */}
@@ -229,7 +246,7 @@ function SheetPage({ sheet, cfg, shop }: { sheet: CareSheet; cfg: Required<CareS
         <div className="mt-3">
           <div className="flex items-end justify-between">
             <p className="text-[12px] font-extrabold text-[#2f2721]">ดูแลขนและตา</p>
-            <p className="text-[9.5px] text-[#6b5f53]">แต่ละวันติ๊ก: {cfg.groomItems.join(" · ")}</p>
+            <p className="text-[9.5px] text-[#6b5f53]">แต่ละวันติ๊ก: {sheet.groomItems.join(" · ")}</p>
           </div>
           <table className="mt-1 w-full table-fixed border-collapse text-center text-[9.5px] text-[#3d342b]">
             <colgroup>
@@ -252,7 +269,7 @@ function SheetPage({ sheet, cfg, shop }: { sheet: CareSheet; cfg: Required<CareS
                   {days.map((d) => (
                     <td key={d} className="border border-[#d8cfe3] py-[3px]">
                       <span className="inline-flex gap-[3px]">
-                        {cfg.groomItems.map((g) => (
+                        {sheet.groomItems.map((g) => (
                           <Box key={g} />
                         ))}
                       </span>
@@ -281,12 +298,71 @@ function SheetPage({ sheet, cfg, shop }: { sheet: CareSheet; cfg: Required<CareS
   );
 }
 
+/** ปรับช่องของใบนี้ก่อนพิมพ์ (ไม่บันทึก) — ลบช่องที่ไม่ใช้ / เพิ่มช่องที่ลูกค้าขอเพิ่ม */
+function ColumnEditor({ sheet, onChange }: { sheet: CareSheet; onChange: (s: CareSheet) => void }) {
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const rows: { id: string; title: string; cols: CareCol[]; set: (c: CareCol[]) => void }[] = [];
+  if (sheet.shared.length)
+    rows.push({ id: "shared", title: "อาหารรวม", cols: sheet.shared, set: (c) => onChange({ ...sheet, shared: c }) });
+  sheet.cats.forEach((cat, i) =>
+    rows.push({
+      id: `c${i}`,
+      title: cat.name,
+      cols: cat.cols,
+      set: (c) => onChange({ ...sheet, cats: sheet.cats.map((x, j) => (j === i ? { ...x, cols: c } : x)) }),
+    })
+  );
+  rows.push({
+    id: "groom",
+    title: "ขน/ตา",
+    cols: sheet.groomItems.map((g) => ({ label: g })),
+    set: (c) => onChange({ ...sheet, groomItems: c.map((x) => x.label) }),
+  });
+  const addTo = (r: (typeof rows)[number]) => {
+    const label = (draft[r.id] || "").trim();
+    if (!label) return;
+    r.set([...r.cols, { label }]);
+    setDraft((d) => ({ ...d, [r.id]: "" }));
+  };
+  return (
+    <div className="mx-auto mt-2 w-[794px] max-w-full space-y-1.5 rounded-catcha bg-card p-3 shadow-catcha-sm print:hidden">
+      <p className="text-xs font-bold text-brown">ปรับช่องใบนี้ (ไม่บันทึก)</p>
+      {rows.map((r) => (
+        <div key={r.id} className="flex flex-wrap items-center gap-1.5">
+          <span className="w-20 shrink-0 truncate text-[11px] font-bold text-brown-soft">{r.title}</span>
+          {r.cols.map((c, j) => (
+            <span key={`${c.label}-${j}`} className="inline-flex items-center gap-1 rounded-full bg-paper px-2 py-0.5 text-[11px] text-brown">
+              {c.time ? `${c.time} ` : ""}
+              {c.label}
+              <button type="button" aria-label={`ลบ ${c.label}`} onClick={() => r.set(r.cols.filter((_, k) => k !== j))} className="text-brown-soft">
+                ×
+              </button>
+            </span>
+          ))}
+          <input
+            value={draft[r.id] || ""}
+            onChange={(e) => setDraft((d) => ({ ...d, [r.id]: e.target.value }))}
+            onKeyDown={(e) => e.key === "Enter" && addTo(r)}
+            placeholder="+ ช่อง"
+            className="w-24 rounded-full border border-catcha-line bg-white px-2 py-0.5 text-[11px]"
+          />
+          {(draft[r.id] || "").trim() && (
+            <button type="button" onClick={() => addTo(r)} className="text-[11px] font-bold text-latte-deep">
+              เพิ่ม
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** แผงตั้งค่าแบบฟอร์ม — ร้านแก้เองได้ทุกช่อง บันทึกลง site_config.careSheet */
-function SettingsPanel({ value, onSaved }: { value: Required<CareSheetConfig>; onSaved: () => Promise<void> }) {
+function SettingsPanel({ value, onSaved }: { value: ResolvedCareSheet; onSaved: () => Promise<void> }) {
   const [f, setF] = useState(value);
   const [busy, setBusy] = useState(false);
   useEffect(() => setF(value), [value]);
-  const set = <K extends keyof CareSheetConfig>(k: K, v: Required<CareSheetConfig>[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof ResolvedCareSheet>(k: K, v: ResolvedCareSheet[K]) => setF((x) => ({ ...x, [k]: v }));
   const listText = (v: string[]) => v.join(", ");
   const parseList = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 
@@ -309,7 +385,7 @@ function SettingsPanel({ value, onSaved }: { value: Required<CareSheetConfig>; o
   };
 
   const input = "w-full rounded-xl border border-catcha-line bg-white px-3 py-2 text-sm text-brown";
-  const Check = ({ k, label }: { k: "mealsPerCat" | "trackPoop" | "trackPee" | "medColumn" | "showGroomTable" | "showPhotos" | "showSummary"; label: string }) => (
+  const Check = ({ k, label }: { k: "autoFromAnswers" | "mealsPerCat" | "trackPoop" | "trackPee" | "medColumn" | "showPhotos" | "showSummary"; label: string }) => (
     <label className="flex items-center gap-2 text-sm text-brown">
       <input type="checkbox" checked={f[k]} onChange={(e) => set(k, e.target.checked)} className="h-4 w-4 accent-[#5A8F5A]" />
       {label}
@@ -323,8 +399,15 @@ function SettingsPanel({ value, onSaved }: { value: Required<CareSheetConfig>; o
         <input className={input} value={f.title} onChange={(e) => set("title", e.target.value)} />
       </div>
 
+      <div className="rounded-xl bg-paper p-3">
+        <Check k="autoFromAnswers" label="จัดช่องตารางตามคำตอบลูกค้าแต่ละบ้าน (แนะนำ)" />
+        <p className="mt-1 text-[11px] text-brown-soft">
+          อ่านจากคำตอบว่ากินกี่มื้อ ช่วงไหน เม็ด/เปียก/บาร์ฟ/บุฟเฟต์ มียาไหม ขนม แล้วจัดช่องให้แต่ละบ้านต่างกัน ถ้าอ่านไม่ออกจะใช้มื้อมาตรฐานด้านล่าง
+        </p>
+      </div>
+
       <div>
-        <p className="mb-1 text-xs font-bold text-brown-soft">มื้ออาหาร (ชื่อมื้อ + เวลา)</p>
+        <p className="mb-1 text-xs font-bold text-brown-soft">มื้อมาตรฐาน + เวลา (เวลาของช่วงเช้า/เที่ยง/เย็น/ก่อนนอน ใช้จากตรงนี้)</p>
         <div className="space-y-2">
           {f.meals.map((m, i) => (
             <div key={i} className="flex gap-2">
@@ -370,19 +453,81 @@ function SettingsPanel({ value, onSaved }: { value: Required<CareSheetConfig>; o
       </div>
 
       <div>
-        <p className="mb-1 text-xs font-bold text-brown-soft">ช่องติ๊กเพิ่มต่อตัวทุกวัน (คั่นด้วย ,)</p>
+        <p className="mb-1 text-xs font-bold text-brown-soft">ช่องติ๊กเพิ่มให้ทุกตัวทุกบ้าน (คั่นด้วย ,)</p>
         <input className={input} value={listText(f.extraColumns)} onChange={(e) => set("extraColumns", parseList(e.target.value))} placeholder="เช่น หยอดหู, เช็ดหู" />
       </div>
 
       <div>
-        <p className="mb-1 text-xs font-bold text-brown-soft">ตารางดูแลขนและตา — ช่องต่อวัน (คั่นด้วย ,)</p>
-        <input className={input} value={listText(f.groomItems)} onChange={(e) => set("groomItems", parseList(e.target.value))} placeholder="หวีขน, เช็ดตา" />
+        <p className="mb-1 text-xs font-bold text-brown-soft">ตารางดูแลขนและตา</p>
+        <select
+          className={input}
+          value={f.groomTable}
+          onChange={(e) => set("groomTable", e.target.value as ResolvedCareSheet["groomTable"])}
+        >
+          <option value="auto">แสดงเฉพาะบ้านที่ลูกค้าขอ (เจอคำในรายการด้านล่าง)</option>
+          <option value="always">แสดงทุกบ้าน</option>
+          <option value="off">ไม่แสดง</option>
+        </select>
+        {f.groomTable === "always" && (
+          <input className={`${input} mt-2`} value={listText(f.groomItems)} onChange={(e) => set("groomItems", parseList(e.target.value))} placeholder="หวีขน, เช็ดตา" />
+        )}
+      </div>
+
+      <div>
+        <p className="mb-1 text-xs font-bold text-brown-soft">ถ้าลูกค้าพูดถึงคำเหล่านี้ → เพิ่มช่องให้น้องตัวนั้น</p>
+        <div className="space-y-2">
+          {f.keywordRules.map((r, i) => (
+            <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
+              <input
+                className={input}
+                value={r.words}
+                placeholder="คำที่เจอ เช่น หยอดหู, ยาหยอดหู"
+                onChange={(e) => set("keywordRules", f.keywordRules.map((x, j) => (j === i ? { ...x, words: e.target.value } : x)))}
+              />
+              <input
+                className={`${input} sm:max-w-[130px]`}
+                value={r.label}
+                placeholder="ชื่อช่อง"
+                onChange={(e) => set("keywordRules", f.keywordRules.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+              />
+              <select
+                className={`${input} sm:max-w-[140px]`}
+                value={r.target}
+                onChange={(e) =>
+                  set("keywordRules", f.keywordRules.map((x, j) => (j === i ? { ...x, target: e.target.value as CareKeywordRule["target"] } : x)))
+                }
+              >
+                <option value="daily">ช่องรายวัน</option>
+                <option value="groom">ตารางขน/ตา</option>
+              </select>
+              <button
+                type="button"
+                aria-label="ลบ"
+                onClick={() => set("keywordRules", f.keywordRules.filter((_, j) => j !== i))}
+                className="shrink-0 rounded-xl px-2 text-brown-soft"
+              >
+                <span className="text-lg leading-none">×</span>
+              </button>
+            </div>
+          ))}
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => set("keywordRules", [...f.keywordRules, { words: "", label: "", target: "daily" }])}
+              className="text-xs font-bold text-latte-deep"
+            >
+              + เพิ่มคำ
+            </button>
+            <button type="button" onClick={() => set("keywordRules", CARE_KEYWORD_DEFAULTS)} className="text-xs font-bold text-brown-soft">
+              ใช้รายการเริ่มต้น
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <Check k="mealsPerCat" label="ช่องอาหารแยกรายตัว" />
+        <Check k="mealsPerCat" label="ช่องอาหารแยกรายตัวเสมอ (ปกติรวมเมื่อกินเหมือนกัน)" />
         <Check k="medColumn" label="ช่อง “ยา” ให้น้องที่ลูกค้าแจ้งว่ามียา" />
-        <Check k="showGroomTable" label="แสดงตารางดูแลขนและตา" />
         <Check k="showPhotos" label="แสดงรูปน้อง" />
         <Check k="showSummary" label="แสดงสรุปคำตอบลูกค้า" />
       </div>
@@ -469,7 +614,14 @@ function CareSheetInner() {
           if (!r.ok) throw new Error(d.error || "ย่อไม่สำเร็จ");
           setSheets((list) =>
             (list || []).map((s) =>
-              s.key === key ? { ...s, aiSummary: d.sections, alerts: d.alerts?.length ? d.alerts : s.alerts } : s
+              s.key === key
+                ? {
+                    ...(Array.isArray(d.cats) && d.cats.length ? arrangeColumns(s, d.cats, cfg.mealsPerCat) : s),
+                    aiSummary: d.sections,
+                    alerts: d.alerts?.length ? d.alerts : s.alerts,
+                    groomItems: Array.isArray(d.groomItems) && cfg.groomTable !== "off" ? d.groomItems : s.groomItems,
+                  }
+                : s
             )
           );
         } catch (e) {
@@ -483,7 +635,7 @@ function CareSheetInner() {
         }
       })
     );
-    toast(fail || "AI ย่อให้แล้ว ตรวจข้อความก่อนพิมพ์นะคะ", fail ? "error" : "success");
+    toast(fail || "AI จัดให้แล้ว ตรวจข้อความและช่องก่อนพิมพ์นะคะ", fail ? "error" : "success");
   };
 
   const chosen = (sheets || []).filter((s) => !skip.has(s.key));
@@ -563,7 +715,7 @@ function CareSheetInner() {
               onClick={() => aiShorten(chosen.map((s) => s.key))}
               className="rounded-full bg-paper px-4 py-2 text-sm font-bold text-brown disabled:opacity-50"
             >
-              {aiBusy.size ? "AI กำลังย่อ…" : "ให้ AI ย่อคำตอบให้สั้นลง"}
+              {aiBusy.size ? "AI กำลังอ่าน…" : "ให้ AI อ่านคำตอบแล้วจัดให้"}
             </button>
             <button
               type="button"
@@ -573,7 +725,7 @@ function CareSheetInner() {
               {showSettings ? "ปิดตั้งค่าแบบฟอร์ม" : "ตั้งค่าแบบฟอร์ม"}
             </button>
           </div>
-          <p className="text-[11px] text-brown-soft">แตะข้อความในกล่องสรุปบนใบเพื่อแก้ก่อนพิมพ์ได้ (ไม่บันทึก)</p>
+          <p className="text-[11px] text-brown-soft">ตารางของแต่ละบ้านจัดตามคำตอบลูกค้าให้แล้ว · แตะข้อความบนใบเพื่อแก้ หรือปรับช่องใต้ใบได้ก่อนพิมพ์ (ไม่บันทึก)</p>
         </div>
 
         {showSettings && (
@@ -599,6 +751,7 @@ function CareSheetInner() {
           {(sheets || []).map((s) => (
             <div key={s.key} className={skip.has(s.key) ? "hidden" : "care-wrap"}>
               <SheetPage sheet={s} cfg={cfg} shop={shop} />
+              <ColumnEditor sheet={s} onChange={(n) => setSheets((list) => (list || []).map((x) => (x.key === n.key ? n : x)))} />
             </div>
           ))}
         </div>
