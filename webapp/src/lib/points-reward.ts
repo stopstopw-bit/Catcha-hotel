@@ -93,3 +93,6 @@ export function upgradeLegacyPointsRewards(
         }
   );
 }
+
+/** ป้ายส่วนลดในบิลเมื่อส่วนลดมาจากการแลกแต้ม — ร้านแก้ได้ที่ ตั้งค่า › แต้ม ({points}, {baht}) */
+export const DEFAULT_POINTS_DISCOUNT_LABEL = "แลกแต้ม {points} แต้ม";

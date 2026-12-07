@@ -21,6 +21,7 @@ import {
 import { calcPromoDiscount, recordAdminPromoClaim } from "./promos-store";
 import { getCoupon, redeemCoupon, unredeemCoupon, findCouponsByInvoice } from "./coupons-store";
 import { addPoints } from "./points-store";
+import { DEFAULT_POINTS_DISCOUNT_LABEL } from "./points-reward";
 import { getSupabase, selectAllRows } from "./supabase/server";
 import { summarizeInvoiceItems } from "./invoice-item-label";
 import { bangkokToday } from "./bangkok-date";
@@ -317,6 +318,45 @@ async function redeemCoupons(ids: string[], invoiceId: string): Promise<boolean>
   return true;
 }
 
+/**
+ * ป้ายส่วนลด = ชื่อโปร + บอกว่าแลกแต้มมา (ถ้าบิลนี้มีคูปองที่ได้จากการแลกแต้ม)
+ * ร้านแก้ข้อความเองได้ที่ ตั้งค่า › แต้ม (ว่าง = ไม่บอก)
+ */
+async function withPointsLabel(invoiceId: string, promoLabel?: string): Promise<string | undefined> {
+  try {
+    const coupons = (await findCouponsByInvoice(invoiceId)).filter((c) =>
+      (c.reason || "").startsWith("แลกจากแต้ม")
+    );
+    if (!coupons.length) return promoLabel;
+    const cfg = await getSiteConfig();
+    const tpl = (cfg.pointsDiscountLabel ?? DEFAULT_POINTS_DISCOUNT_LABEL).trim();
+    if (!tpl) return promoLabel;
+    let points = 0;
+    let known = true;
+    let baht = 0;
+    for (const c of coupons) {
+      baht += Math.max(0, Math.round(c.amount || 0));
+      const m = (c.reason || "").match(/\((\d+)\s*แต้ม\)/);
+      if (m) {
+        points += Number(m[1]);
+        continue;
+      }
+      const name = (c.reason || "").replace(/^แลกจากแต้ม:\s*/, "").trim();
+      const tier = cfg.pointsRewards.find((r) => r.reward.th.trim() === name);
+      if (tier) points += tier.points;
+      else known = false;
+    }
+    const part = (known && points > 0 ? tpl : tpl.replace(/\s*\{points\}\s*แต้ม/g, "").replace(/\{points\}/g, ""))
+      .replace(/\{points\}/g, points.toLocaleString())
+      .replace(/\{baht\}/g, baht.toLocaleString())
+      .trim();
+    if (!part) return promoLabel;
+    return [promoLabel, part].filter(Boolean).join(" + ");
+  } catch {
+    return promoLabel;
+  }
+}
+
 export async function createInvoice(data: {
   customerId: string;
   lineUserId?: string;
@@ -372,6 +412,7 @@ export async function createInvoice(data: {
   if (couponIds.length && !(await redeemCoupons(couponIds, invoiceId))) {
     throw new Error("coupon_race");
   }
+  const fullLabel = couponIds.length ? await withPointsLabel(invoiceId, label) : label;
   let deposit = Math.min(total, Math.max(0, Math.round(data.deposit || 0)));
 
   // มัดจำที่เคยเรียกเก็บไว้ล่วงหน้า (ยังไม่ผูกบิลไหน — เช่น เรียกเก็บจากหน้าปฏิทินก่อนออกบิล)
@@ -403,7 +444,7 @@ export async function createInvoice(data: {
     discount,
     deposit,
     promoId: data.promoId,
-    promoLabel: label,
+    promoLabel: fullLabel,
     total,
     status: "pending",
     bookingId: data.bookingId,
@@ -579,7 +620,7 @@ export async function updateInvoice(
   inv.total = total;
   inv.deposit = deposit;
   inv.promoId = promoId || undefined; // "" = เอาโปรออก
-  inv.promoLabel = label;
+  inv.promoLabel = await withPointsLabel(id, label);
   if (patch.packageId) {
     inv.packageId = patch.packageId;
     inv.packageUnits = patch.packageUnits && patch.packageUnits > 1 ? Math.round(patch.packageUnits) : undefined;
@@ -632,7 +673,11 @@ export async function applyCouponToInvoice(id: string, couponId: string) {
 
   const discount = Math.min(inv.subtotal, (inv.discount || 0) + amount);
   const total = inv.subtotal - discount;
-  const next = { ...inv, discount, total, deposit: Math.min(total, inv.deposit || 0) };
+  const { label: calcLabel } = await calcPromoDiscount(inv.promoId, inv.subtotal);
+  // โปรถูกลบไปแล้ว = คงชื่อโปรเดิมไว้ (ตัดส่วน "แลกแต้ม" เดิมออกก่อน กันซ้ำ)
+  const baseLabel = calcLabel ?? (inv.promoId ? inv.promoLabel?.split(" + ")[0] : undefined);
+  const promoLabel = await withPointsLabel(id, baseLabel);
+  const next = { ...inv, discount, total, promoLabel, deposit: Math.min(total, inv.deposit || 0) };
   const sb = getSupabase();
   if (sb) {
     const { error } = await sb.from("invoices").update(invoiceToRow(next)).eq("id", id);
