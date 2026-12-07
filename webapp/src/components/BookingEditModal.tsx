@@ -11,7 +11,7 @@ import { TransportPicker } from "@/components/TransportPicker";
 import type { BookingTransport } from "@/lib/transport";
 import { isUnknownCat, pickableCatNames } from "@/lib/unknown-cat";
 import { GROOM_PROGRAMS, type GroomProgram } from "@/lib/grooming-prices";
-import { assignStays, freeUnitsForRange, turnoverUnitsForRange, turnoverLabel, roomCapacity, compositionOf, type BoardBooking, type RoomClosure } from "@/lib/room-board";
+import { assignStays, freeUnitsForRange, linkedUnitChoices, turnoverUnitsForRange, turnoverLabel, roomCapacity, compositionOf, type BoardBooking, type RoomClosure } from "@/lib/room-board";
 import { RoomMovesEditor } from "@/components/RoomMovesEditor";
 import type { RoomSegment } from "@/lib/room-segments";
 import { useConfig } from "@/components/ConfigProvider";
@@ -184,6 +184,14 @@ export function BookingEditModal({
       { inTime: arrivalSel, outTime: firstOut ? undefined : pickupSel }
     );
   }, [boardRooms, roomBookings, roomSel, checkinSel, checkoutSel, firstOut, booking.id, arrivalSel, pickupSel]);
+  // ห้องเชื่อม (Duo/Cat Tower) — ร้านเลือกชุดห้องเองได้ ไม่เลือก = ระบบจัดให้
+  const linkedChoices = useMemo(() => {
+    if (!roomSel || !checkinSel || !compositionOf(roomSel)) return [];
+    return linkedUnitChoices(boardRooms, roomBookings, roomSel, checkinSel, firstOut || checkoutSel || checkinSel, [
+      booking.id,
+      ...siblings.map((s) => s.id),
+    ]);
+  }, [boardRooms, roomBookings, roomSel, checkinSel, checkoutSel, firstOut, booking.id, siblings]);
   // ห้องที่มีบ้านอื่นออกวันที่เข้า / เข้าวันที่ออก — เลือกได้ แต่ต้องรับต่อวันเดียวกัน
   const turn = useMemo(() => {
     if (!roomSel || !checkinSel || compositionOf(roomSel)) return new Map<number, string>();
@@ -389,6 +397,20 @@ export function BookingEditModal({
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: sb.id, action: "update", roomUnit: cur }),
+        });
+      }
+    }
+
+    // 2.6) ห้องเชื่อม — เลือกชุดห้องแล้ว น้องในบ้านที่จองห้องเชื่อมเดียวกันต้องอยู่ชุดเดียวกันด้วย
+    if (service === "room" && payload.room && compositionOf(payload.room)) {
+      const unit = Number(payload.roomUnit) || 0;
+      const sibIds = new Set(siblings.map((x) => x.id));
+      for (const sb of roomBookings) {
+        if (!sibIds.has(sb.id) || (sb.room || "") !== payload.room || (sb.roomUnit || 0) === unit) continue;
+        await fetch("/api/bookings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: sb.id, action: "update", roomUnit: unit }),
         });
       }
     }
@@ -647,6 +669,44 @@ export function BookingEditModal({
                         </button>
                       ))}
                     </div>
+                  )}
+                </div>
+              )}
+              {roomSel && compositionOf(roomSel) && linkedChoices.length > 0 && (
+                <div className="rounded-catcha-sm border border-catcha-line bg-paper/50 p-3">
+                  <input type="hidden" name="roomUnit" value={roomUnit ?? ""} />
+                  <p className="flex items-center gap-1.5 text-xs font-bold text-brown-soft">
+                    <Icon name="grid" size={14} />
+                    เลือกชุดห้องจริง (ไม่บังคับ)
+                  </p>
+                  <p className="mb-2 text-[10px] text-brown-faint">
+                    ไม่เลือก = ให้ระบบจัดให้อัตโนมัติ · เลือกแล้วน้องทุกตัวในบ้านที่จองห้องนี้อยู่ชุดเดียวกัน
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {linkedChoices.map((c) => (
+                      <button
+                        key={c.start}
+                        type="button"
+                        onClick={() => setRoomUnit(roomUnit === c.start ? null : c.start)}
+                        aria-pressed={roomUnit === c.start}
+                        className={`flex min-h-[40px] items-center gap-1 rounded-full px-3.5 text-xs font-bold transition ${
+                          roomUnit === c.start
+                            ? "bg-catcha-chocolate text-card"
+                            : c.free
+                              ? "bg-card text-brown-soft ring-1 ring-catcha-line hover:bg-honey/20"
+                              : "bg-card text-brown-faint ring-1 ring-catcha-line hover:bg-honey/20"
+                        }`}
+                      >
+                        {roomUnit === c.start && <Icon name="check" size={14} strokeWidth={2.4} />}
+                        ห้อง {c.label}
+                        {!c.free && <span className="font-normal text-wait"> · มีแมวอื่นอยู่</span>}
+                      </button>
+                    ))}
+                  </div>
+                  {roomUnit != null && linkedChoices.some((c) => c.start === roomUnit && !c.free) && (
+                    <p className="mt-2 text-[10px] font-bold text-wait">
+                      ชุดนี้มีแมวบ้านอื่นอยู่บางคืน ผังห้องจะเตือนห้องชน ย้ายแมวตัวนั้นไปห้องอื่นด้วยนะ
+                    </p>
                   )}
                 </div>
               )}

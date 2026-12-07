@@ -10,6 +10,7 @@ import { Icon } from "@/components/Icon";
 import {
   compositionOf,
   freeUnitsForRange,
+  linkedUnitChoices,
   turnoverUnitsForRange,
   turnoverLabel,
   typeAvailability,
@@ -73,6 +74,17 @@ export function RoomMovesEditor({
         const [from, to] = ranges[i];
         if (!m.room || compositionOf(m.room) || !from || from >= to) return [];
         return freeUnitsForRange(boardRooms, existing, m.room, from, to);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(moves), checkout, rooms, existing]
+  );
+  // ห้องเชื่อม — เลือกชุดห้องของช่วงนี้ได้ (ไม่เลือก = ระบบจัดให้)
+  const linked = useMemo(
+    () =>
+      moves.map((m, i) => {
+        const [from, to] = ranges[i];
+        if (!m.room || !compositionOf(m.room) || !from || from >= to) return [];
+        return linkedUnitChoices(boardRooms, existing, m.room, from, to);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(moves), checkout, rooms, existing]
@@ -161,6 +173,24 @@ export function RoomMovesEditor({
                 </select>
                 {avail[i]?.[m.room] !== undefined && avail[i][m.room] <= 0 && (
                   <p className="text-[10px] font-bold text-red-600">ห้องนี้เต็มในช่วงนี้</p>
+                )}
+                {linked[i]?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {linked[i].map((c) => (
+                      <button
+                        key={c.start}
+                        type="button"
+                        onClick={() => set(i, { roomUnit: m.roomUnit === c.start ? undefined : c.start })}
+                        aria-pressed={m.roomUnit === c.start}
+                        className={`min-h-[36px] rounded-full px-3 text-xs font-bold ${
+                          m.roomUnit === c.start ? "bg-catcha-chocolate text-card" : "bg-card text-brown-soft ring-1 ring-catcha-line"
+                        }`}
+                      >
+                        ห้อง {c.label}
+                        {!c.free && <span className="font-normal text-wait"> · มีแมวอื่นอยู่</span>}
+                      </button>
+                    ))}
+                  </div>
                 )}
                 {units[i]?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
