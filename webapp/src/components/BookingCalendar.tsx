@@ -32,7 +32,7 @@ import {
   type NearestUnitSet,
   orderByFloor,
 } from "@/lib/room-board";
-import { roomOn, roomSummary } from "@/lib/room-segments";
+import { householdRoomSummary, roomOn } from "@/lib/room-segments";
 import { RoomClosureSheet } from "@/components/RoomClosureSheet";
 import { RoomMoveSheet } from "@/components/RoomMoveSheet";
 import { AddCatsSheet } from "@/components/AddCatsSheet";
@@ -2688,7 +2688,7 @@ export function BookingCalendar() {
                       )}
                       <span className="min-w-0">
                         {b.service === "room"
-                          ? roomSummary(b, (id) => rooms.find((r) => r.id === id)?.name || id || "ห้องพัก")
+                          ? householdRoomSummary(group, (id) => rooms.find((r) => r.id === id)?.name || id || "ห้องพัก")
                           : "อาบน้ำ"}{" "}
                         · {bookingWhen(b)}
                       </span>
