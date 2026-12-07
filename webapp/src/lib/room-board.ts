@@ -97,6 +97,44 @@ export function compositionOf(typeId: string) {
   return ROOM_COMPOSITION[typeId];
 }
 
+/**
+ * ห้องย่อยของห้องเชื่อม ถ้าเริ่มที่เลขห้อง start — Duo = start, start+1 · ห้องซ้อน = start ทุกชั้น
+ * คืน null ถ้าเลขห้องเกินจำนวนห้องที่ร้านมี
+ */
+export function linkedUnitsAt(
+  rooms: { id: string; count?: number }[],
+  compositeId: string,
+  start: number
+): { typeId: string; unit: number }[] | null {
+  const parts = compositionOf(compositeId);
+  if (!parts || !(start >= 1)) return null;
+  const cells: { typeId: string; unit: number }[] = [];
+  for (const p of parts) {
+    const count = rooms.find((r) => r.id === p.typeId)?.count || 0;
+    const n = STACKED_COMPOSITION.has(compositeId) ? 1 : p.units;
+    for (let j = 0; j < n; j++) {
+      const unit = start + j;
+      if (unit > count) return null;
+      cells.push({ typeId: p.typeId, unit });
+    }
+  }
+  return cells;
+}
+
+/** เลขห้องแรกที่เลือกได้ของห้องเชื่อม (ทุกชุดที่ร้านมีจริง) */
+export function linkedStartUnits(rooms: { id: string; count?: number }[], compositeId: string): number[] {
+  const max = Math.max(0, ...rooms.map((r) => r.count || 0));
+  const out: number[] = [];
+  for (let u = 1; u <= max; u++) if (linkedUnitsAt(rooms, compositeId, u)) out.push(u);
+  return out;
+}
+
+/** ชื่อชุดห้องเชื่อมไว้แสดง เช่น "#1+#2" หรือ "#3" (ห้องซ้อน) */
+export function linkedUnitsLabel(rooms: { id: string; count?: number }[], compositeId: string, start: number): string {
+  const cells = linkedUnitsAt(rooms, compositeId, start) || [];
+  return Array.from(new Set(cells.map((c) => `#${c.unit}`))).join("+");
+}
+
 export type BoardBooking = {
   id: string;
   catName: string;
@@ -494,7 +532,19 @@ export function assignStays(
       const notYet = !!b.checkin && b.checkin > today && !b.segKey.includes("@");
       add(type.id, u, { segKey: notYet ? b.segKey : undefined, pinned: true, range: stayRange(b), hh: householdKey(b), composite: false, dayCare: isSameDay(b), inTime: inTimeOf(b), outTime: outTimeOf(b) });
       assign.set(b.segKey, { units: [{ typeId: type.id, unit: u }] });
-    } else rest.push(b);
+      continue;
+    }
+    // ห้องเชื่อมที่ร้านเลือกเลขห้องเอง — roomUnit = เลขห้องแรกของชุด
+    // (Duo = ห้องเลขนี้กับเลขถัดไป · ห้องซ้อน = เลขนี้ทุกชั้น) ยึดตามที่ร้านเลือก ไม่จัดใหม่
+    const compType = u ? rooms.find((t) => compositionOf(t.id) && typeMatches(b, t)) : undefined;
+    const cells = compType && u ? linkedUnitsAt(rooms, compType.id, u) : null;
+    if (compType && cells) {
+      const me = { range: stayRange(b), hh: householdKey(b), composite: true, pinned: true, dayCare: isSameDay(b), inTime: inTimeOf(b), outTime: outTimeOf(b) };
+      for (const c of cells) add(c.typeId, c.unit, me);
+      assign.set(b.segKey, { units: cells, partOf: compType.name, compositeId: compType.id });
+      continue;
+    }
+    rest.push(b);
   }
 
   // 2) ที่เหลือ — มาก่อนได้ก่อน (เรียงวันเข้า แล้ว id เพื่อให้ผลเหมือนเดิมทุกครั้ง)
@@ -906,6 +956,32 @@ export function freeUnitsForRange(
   const turn = turnoverUnitsForRange(rooms, pool, typeId, checkin, checkout, undefined, times);
   const rank = (u: number) => (!turn.has(u) ? 0 : turn.get(u) ? 1 : 2);
   return free.sort((a, b) => rank(a) - rank(b) || a - b);
+}
+
+/**
+ * ชุดห้องเชื่อมที่ร้านเลือกได้ (Duo/ห้องซ้อน) ในช่วงนี้ — ทุกชุดที่ร้านมีจริง พร้อมบอกว่าว่างไหม
+ * ชุดที่ไม่ว่างยังให้เลือกได้ (ร้านจัดการเอง ผังจะเตือนชน) · ignoreIds = นัดของบ้านนี้เอง
+ */
+export function linkedUnitChoices(
+  rooms: BoardRoomType[],
+  bookings: BoardBooking[],
+  compositeId: string,
+  checkin: string,
+  checkout: string,
+  ignoreIds: string[] = []
+): { start: number; label: string; free: boolean }[] {
+  if (!compositionOf(compositeId)) return [];
+  const ignore = new Set(ignoreIds);
+  const pool = bookings.filter((b) => !ignore.has(b.id));
+  const { occ } = assignStays(rooms, pool);
+  const me = requestSlot(checkin, checkout || checkin);
+  return linkedStartUnits(rooms, compositeId).map((start) => {
+    const cells = linkedUnitsAt(rooms, compositeId, start) || [];
+    const free =
+      !checkin ||
+      cells.every((c) => !(occ.get(`${c.typeId}#${c.unit}`) || []).some((o) => slotsClash(o, me)));
+    return { start, label: linkedUnitsLabel(rooms, compositeId, start), free };
+  });
 }
 
 /**
