@@ -36,7 +36,8 @@ export type FeatureKey =
   | "followUp"
   | "lineCards"
   | "articles"
-  | "exportSheets";
+  | "exportSheets"
+  | "bathBillCheck";
 
 export type FeatureDef = {
   key: FeatureKey;
@@ -281,6 +282,13 @@ export const FEATURES: FeatureDef[] = [
     label: "ส่งออกไป Google Sheets",
     hint: "ปุ่มส่งออกข้อมูลในหน้าลูกค้า รายรับ-รายจ่าย และภาษี",
     group: "หลังร้าน",
+  },
+  {
+    key: "bathBillCheck",
+    label: "เตือนลืมใส่ค่าอาบน้ำในบิลห้องพัก",
+    hint: "มีอาบระหว่างพักแต่บิลค่าห้องยังไม่มีค่าอาบ → ป้ายเตือนบนการ์ดนัด + ถามก่อนรับเงิน/ปิดบิล",
+    group: "ขายและการเงิน",
+    requires: "grooming",
   },
 ];
 
