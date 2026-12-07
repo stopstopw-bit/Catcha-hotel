@@ -825,7 +825,7 @@ export function BookingCalendar() {
   const [applyingMoves, setApplyingMoves] = useState(false);
   /** ห้องที่กำลังตั้งปิด/เปิด (แตะห้องว่างหรือห้องที่ปิดในผังห้อง) */
   /** ห้องที่กำลังย้ายแมวเอง (แตะห้องที่มีแมวในผังห้อง) */
-  const [movingUnit, setMovingUnit] = useState<{ typeId: string; typeName: string; unit: number; cats: CalendarDay[] } | null>(null);
+  const [movingUnit, setMovingUnit] = useState<{ typeId: string; typeName: string; unit: number; cats: CalendarDay[]; others?: { unit: number; cats: CalendarDay[] }[] } | null>(null);
   const [closingUnit, setClosingUnit] = useState<{ typeId: string; typeName: string; unit: number; current?: RoomClosure } | null>(null);
   const [groomSlots, setGroomSlots] = useState<string[]>(["09:30", "12:30", "15:30"]);
   const [groomPrograms, setGroomPrograms] = useState<GroomProgram[]>(GROOM_PROGRAMS);
@@ -1694,6 +1694,7 @@ export function BookingCalendar() {
           typeName={movingUnit.typeName}
           unit={movingUnit.unit}
           cats={movingUnit.cats}
+          others={movingUnit.others}
           rooms={boardRoomTypes}
           bookings={liveBookings}
           onClose={() => setMovingUnit(null)}
@@ -2144,7 +2145,16 @@ export function BookingCalendar() {
                             host
                               ? u.partOf
                                 ? openEdit(host as CalendarDay, cats as CalendarDay[])
-                                : setMovingUnit({ typeId: t.typeId, typeName: t.typeName, unit: u.unit, cats: u.staying as CalendarDay[] })
+                                : setMovingUnit({
+                                    typeId: t.typeId,
+                                    typeName: t.typeName,
+                                    unit: u.unit,
+                                    cats: u.staying as CalendarDay[],
+                                    // ห้องอื่นที่มีแมว (ห้องเดี่ยว) — ไว้สลับห้องกัน
+                                    others: t.units
+                                      .filter((x) => x.unit !== u.unit && !x.partOf && x.staying.length > 0)
+                                      .map((x) => ({ unit: x.unit, cats: x.staying as CalendarDay[] })),
+                                  })
                               : !u.partOf &&
                                 setClosingUnit({ typeId: t.typeId, typeName: t.typeName, unit: u.unit, current: u.closed })
                           }
