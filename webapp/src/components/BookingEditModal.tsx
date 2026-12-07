@@ -250,7 +250,8 @@ export function BookingEditModal({
   const transportPayload = transport.pickup || transport.dropoff ? transport : null;
 
   // เพิ่มอาบน้ำทีหลัง (ห้องพักที่จองไว้แล้ว) — สร้างนัดอาบน้ำในช่วงพัก = รวมเป็นนัดเดียว บิลเดียวกับการเข้าพัก
-  const isStay = booking.service === "room" && service === "room";
+  // นัดอาบน้ำที่กดเปลี่ยนกลับเป็นห้องพัก ก็ให้กล่องอาบน้ำขึ้นเลย ไม่ต้องบันทึกสองรอบ
+  const isStay = service === "room";
   const stayCats = useMemo(
     () => [booking.catName, ...siblings.map((s) => s.catName)].filter((n, i, a) => n && a.indexOf(n) === i),
     [booking.catName, siblings]
@@ -269,13 +270,14 @@ export function BookingEditModal({
       const d = (b.date || "").slice(0, 10);
       return (
         b.service === "groom" &&
+        b.id !== booking.id &&
         b.status !== "cancelled" &&
         (b.customerId || b.customerName) === who &&
         stayCats.includes(b.catName) &&
         !!d && d >= from && d <= to
       );
     });
-  }, [roomBookings, booking.customerId, booking.customerName, customerId, booking.checkin, booking.checkout, booking.date, checkinSel, checkoutSel, stayCats]);
+  }, [roomBookings, booking.id, booking.customerId, booking.customerName, customerId, booking.checkin, booking.checkout, booking.date, checkinSel, checkoutSel, stayCats]);
   /** แก้วัน/เวลาอาบน้ำที่จองไว้แล้วในช่วงพัก (id → ค่าใหม่) · ยังไม่แตะ = วันอาบตามวันเข้า/ออกที่เลื่อน */
   const [bathEdits, setBathEdits] = useState<Record<string, { date: string; time: string }>>({});
   const bathValue = (b: { id: string; date?: string; time?: string }) => {
