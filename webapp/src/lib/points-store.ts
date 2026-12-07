@@ -256,7 +256,7 @@ export async function redeemReward(
         const coupon = await issueCoupon({
           customerId: custId,
           amount: discountAmount,
-          reason: `แลกจากแต้ม: ${tier.reward.th}`,
+          reason: `แลกจากแต้ม: ${tier.reward.th} (${tier.points} แต้ม)`,
           expiresInDays: 90,
         });
         couponCode = coupon.code; // ใช้โค้ดเดียวกับคูปองจริง ประวัติแต้มกับกระเป๋าคูปองจะตรงกัน

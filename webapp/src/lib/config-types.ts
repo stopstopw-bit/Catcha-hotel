@@ -291,6 +291,11 @@ export type SiteConfig = {
   closedDates?: { date: string; note?: string }[];
   transport: LocalizedLines;
   pointsRewards: PointsRewardConfig[];
+  /**
+   * ป้ายบอกในบิล/การ์ด LINE/เอกสาร เมื่อส่วนลดมาจากการแลกแต้ม — {points} = จำนวนแต้ม, {baht} = ยอดลด
+   * ไม่ตั้ง = "แลกแต้ม {points} แต้ม" · ตั้งเป็นค่าว่าง = ไม่ต้องบอก
+   */
+  pointsDiscountLabel?: string;
   grooming: GroomingConfig;
   /** ตัวเลือก/รายการที่แก้ได้ในหลังบ้าน (แทนที่การฝังในโค้ด) */
   options: {

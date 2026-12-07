@@ -21,7 +21,7 @@ import { REFERRAL_DEFAULT, referralReward } from "@/lib/referral";
 import { NumInput } from "@/components/NumInput";
 import { defaultEnPoster, ROOM_EN_POSTERS } from "@/lib/en-posters";
 import { AI_CHAT_FACTS_DEFAULT } from "@/lib/ai-chat-defaults";
-import { BUILT_IN_REWARD_IMAGES, rewardImageUrl } from "@/lib/points-reward";
+import { BUILT_IN_REWARD_IMAGES, DEFAULT_POINTS_DISCOUNT_LABEL, rewardImageUrl } from "@/lib/points-reward";
 
 type Tab =
   | "features"
@@ -1538,6 +1538,11 @@ function PointsTab({
   const [rewards, setRewards] = useState(config.pointsRewards);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   useEffect(() => setRewards(config.pointsRewards), [config.pointsRewards]);
+  const [pointsLabel, setPointsLabel] = useState(config.pointsDiscountLabel ?? DEFAULT_POINTS_DISCOUNT_LABEL);
+  useEffect(
+    () => setPointsLabel(config.pointsDiscountLabel ?? DEFAULT_POINTS_DISCOUNT_LABEL),
+    [config.pointsDiscountLabel]
+  );
 
   const onRewardImage = async (i: number, id: string, file: File) => {
     setUploadingId(id);
@@ -1643,10 +1648,23 @@ function PointsTab({
           />
         </div>
       ))}
+      <div className="rounded-catcha border border-catcha-line bg-card p-3">
+        <Field
+          label="ป้ายส่วนลดในบิลเมื่อแลกแต้ม (บิล · การ์ด LINE · ใบเสร็จ)"
+          value={pointsLabel}
+          placeholder="เช่น แลกแต้ม {points} แต้ม"
+          onChange={setPointsLabel}
+        />
+        <p className="mt-1 text-[11px] text-brown-soft">
+          {"{points}"} = จำนวนแต้มที่ใช้ · {"{baht}"} = ยอดที่ลด · ลบให้ว่าง = ไม่ต้องบอกว่าแลกแต้มมา
+          <br />
+          ตัวอย่างในบิล: ส่วนลด ({(pointsLabel.trim() || "—").replace(/\{points\}/g, "40").replace(/\{baht\}/g, "150")})
+        </p>
+      </div>
       <button
         type="button"
         disabled={saving}
-        onClick={() => onSave({ pointsRewards: rewards })}
+        onClick={() => onSave({ pointsRewards: rewards, pointsDiscountLabel: pointsLabel.trim() })}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-catcha-chocolate text-sm font-extrabold text-card shadow-catcha-sm disabled:opacity-50"
       >
         <Icon name="check" size={18} strokeWidth={2.2} />
