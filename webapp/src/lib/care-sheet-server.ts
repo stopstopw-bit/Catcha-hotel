@@ -7,7 +7,14 @@ import { listCustomers, type CatRecord, type CustomerRecord } from "@/lib/custom
 import { parseGroomInfo } from "@/lib/groom-info";
 import { roomOn } from "@/lib/room-segments";
 import { catCautions } from "@/lib/today-brief";
-import type { CareSheet, CareSheetCat, CareSheetSection } from "@/lib/care-sheet";
+import {
+  analyzeAnswers,
+  resolveCareSheet,
+  type CareCol,
+  type CareSheet,
+  type CareSheetCat,
+  type CareSheetSection,
+} from "@/lib/care-sheet";
 
 /**
  * ใบเช็กลิสต์ดูแลน้องรายวัน — 1 ใบ = 1 บ้าน 1 รอบเข้าพัก
@@ -96,6 +103,7 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
     getSiteConfig(),
   ]);
   const bookings = all.filter(live);
+  const sheetCfg = resolveCareSheet(cfg.careSheet);
   const roomName = (id?: string) => cfg.rooms.find((r) => r.id === id)?.name || id || "";
   const customerOf = (b: StoredBooking) =>
     customers.find((c) => !!b.lineUserId && (c.lineUserId === b.lineUserId || (c.lineUserIds || []).includes(b.lineUserId))) ||
@@ -138,6 +146,8 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
     };
     const cats: CareSheetCat[] = [];
     const raw: CareSheetRaw["raw"] = [];
+    const mealPlans: CareCol[][] = [];
+    const groomFound: string[] = [];
     for (const name of names) {
       const cat = findCat(customer?.cats, name);
       for (const c of catCautions(cat, "stay")) {
@@ -146,8 +156,34 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
         addAlert(multi ? `${name}: ${c.text}` : c.text);
       }
       const { sections, hasMeds } = catSections(cat);
-      cats.push({ name, photo: cat?.photoDataUrl || undefined, hasMeds, sections });
       const stay = parseObj(cat?.stayInfo) || {};
+      const sv = (k: string) => String(stay[k] ?? "").trim() || undefined;
+      const careNote = rows.find((r) => r.catName === name && r.careNote?.trim())?.careNote;
+      const plan = analyzeAnswers(
+        {
+          food: sv("food"),
+          meals: sv("meals"),
+          snacks: sv("snacks"),
+          note: sv("note"),
+          likes: sv("likes"),
+          dislikes: sv("dislikes"),
+          medical: [sv("medical"), cat?.medical].filter((m) => !isNone(m)).join(" | ") || undefined,
+          staffNote: cat?.staffNote,
+          careNote,
+        },
+        sheetCfg
+      );
+      const fallback: CareCol[] = sheetCfg.meals.map((m) => ({ label: m.label, time: m.time || undefined }));
+      const meals = sheetCfg.autoFromAnswers && plan.meals.length ? plan.meals : fallback;
+      const care: CareCol[] = sheetCfg.autoFromAnswers
+        ? plan.care
+        : sheetCfg.medColumn && hasMeds
+          ? [{ label: "ยา" }]
+          : [];
+      for (const x of sheetCfg.extraColumns) if (!care.some((c) => c.label === x)) care.push({ label: x });
+      for (const g of plan.groom) if (!groomFound.includes(g)) groomFound.push(g);
+      mealPlans.push(meals);
+      cats.push({ name, photo: cat?.photoDataUrl || undefined, hasMeds, sections, cols: care });
       const answers: Record<string, string> = {};
       for (const [k, v] of Object.entries(stay)) if (!isNone(String(v ?? ""))) answers[k] = short(v, 400);
       if (cat?.medical && !isNone(cat.medical)) answers.registerMedical = short(cat.medical, 400);
@@ -158,6 +194,19 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
     }
     for (const n of Array.from(new Set(rows.map((r) => r.careNote?.trim()).filter(Boolean)))) addAlert(`ลูกค้าฝาก: ${short(n)}`);
     for (const n of Array.from(new Set(rows.map((r) => r.notes?.trim()).filter(Boolean)))) addAlert(`โน้ตนัด: ${short(n)}`);
+
+    // อาหารเหมือนกันทุกตัว → ติ๊กรวมช่องเดียว · ไม่เหมือนกัน (หรือร้านตั้งให้แยก) → แยกช่องรายตัว
+    const sig = (m: CareCol[]) => m.map((x) => x.label).join("|");
+    const same = mealPlans.every((m) => sig(m) === sig(mealPlans[0] || []));
+    let shared: CareCol[] = [];
+    if (!sheetCfg.mealsPerCat && same) shared = mealPlans[0] || [];
+    else cats.forEach((c, i) => (c.cols = [...(mealPlans[i] || []), ...c.cols]));
+    const groomItems =
+      sheetCfg.groomTable === "off"
+        ? []
+        : sheetCfg.groomTable === "always"
+          ? sheetCfg.groomItems
+          : groomFound;
 
     const bath = bookings.find((g) => g.service === "groom" && rows.some((r) => stayForGroom(g, bookings)?.id === r.id));
 
@@ -172,6 +221,8 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
         cats,
         alerts,
         bathDate: bath?.date || undefined,
+        shared,
+        groomItems,
       },
       raw,
     });
