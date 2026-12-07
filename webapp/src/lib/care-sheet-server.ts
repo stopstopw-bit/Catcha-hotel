@@ -6,6 +6,14 @@ import { getSiteConfig } from "@/lib/config-store";
 import { listCustomers, type CatRecord, type CustomerRecord } from "@/lib/customers-store";
 import { parseGroomInfo } from "@/lib/groom-info";
 import { roomOn } from "@/lib/room-segments";
+import {
+  attachClosures,
+  buildRoomBoard,
+  compositionOf,
+  linkedUnitsLabel,
+  roomCapacity,
+  roomPricing,
+} from "@/lib/room-board";
 import { catCautions } from "@/lib/today-brief";
 import {
   analyzeAnswers,
@@ -109,6 +117,42 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
     customers.find((c) => !!b.lineUserId && (c.lineUserId === b.lineUserId || (c.lineUserIds || []).includes(b.lineUserId))) ||
     customers.find((c) => bookingMatchesCustomer(b, c));
 
+  // ห้องจริงที่น้องอยู่วันนั้น — อ่านจากผังห้องเดียวกับหน้าตารางนัด › ห้อง (ป้ายแปะหน้าห้อง จึงต้องตรงกัน)
+  const boardRooms = attachClosures(cfg.rooms, cfg.roomClosures).map((r) => ({
+    id: r.id,
+    name: r.name,
+    count: r.count || 0,
+    maxCats: roomCapacity(r),
+    baseCats: roomPricing(r).base,
+    closures: r.closures,
+  }));
+  const unitOf = new Map<string, string>();
+  try {
+    const board = buildRoomBoard(boardRooms, bookings, date);
+    for (const u of board.units) {
+      for (const b of [...u.staying, ...u.leaving]) {
+        if (unitOf.has(b.id)) continue;
+        const own = all.find((x) => x.id === b.id);
+        const composite = own?.room && compositionOf(own.room);
+        unitOf.set(
+          b.id,
+          composite
+            ? `${roomName(own!.room)} ${linkedUnitsLabel(boardRooms, own!.room!, u.unit)}`
+            : `${u.typeName || roomName(u.typeId)} #${u.unit}`
+        );
+      }
+    }
+  } catch (e) {
+    console.error("[care-sheet] room board:", e instanceof Error ? e.message : e);
+  }
+  const roomLabel = (b: StoredBooking) => {
+    const hit = unitOf.get(b.id);
+    if (hit) return hit;
+    const o = roomOn(b, date);
+    return o.room ? `${roomName(o.room)}${o.roomUnit ? ` #${o.roomUnit}` : ""}` : "";
+  };
+
+  // 1 ใบ = 1 ห้อง (บ้านเดียวกันอยู่หลายห้อง = หลายใบ) — เจ้าของขอ: ป้ายแปะตามห้อง
   const groups = new Map<string, StoredBooking[]>();
   for (const b of bookings) {
     if (b.service !== "room") continue;
@@ -116,7 +160,7 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
     const cout = b.checkout || cin;
     if (!cin || cin > date || cout < date) continue;
     const who = customerOf(b)?.id || b.lineUserId || b.customerName;
-    const k = [who, cin, cout].join("|");
+    const k = [who, cin, cout, roomLabel(b)].join("|");
     groups.set(k, [...(groups.get(k) || []), b]);
   }
 
@@ -128,17 +172,7 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
     const checkout = first.checkout || checkin;
     const names = Array.from(new Set(rows.map((r) => r.catName)));
     const multi = names.length > 1;
-    const at = date < checkout ? date : checkin;
-    const room = Array.from(
-      new Set(
-        rows.map((r) => {
-          const o = roomOn(r, at);
-          return o.room ? `${roomName(o.room)}${o.roomUnit ? ` #${o.roomUnit}` : ""}` : "";
-        })
-      )
-    )
-      .filter(Boolean)
-      .join(", ");
+    const room = roomLabel(first);
 
     const alerts: string[] = [];
     const addAlert = (t: string) => {
@@ -227,5 +261,9 @@ export async function buildCareSheets(date: string): Promise<CareSheetRaw[]> {
       raw,
     });
   }
-  return out.sort((a, b) => (a.sheet.room || "~").localeCompare(b.sheet.room || "~") || a.sheet.checkin.localeCompare(b.sheet.checkin));
+  return out.sort(
+    (a, b) =>
+      (a.sheet.room || "~").localeCompare(b.sheet.room || "~", "th", { numeric: true }) ||
+      a.sheet.checkin.localeCompare(b.sheet.checkin)
+  );
 }
