@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BookingCalendar } from "@/components/BookingCalendar";
 
 /**
@@ -9,9 +10,14 @@ import { BookingCalendar } from "@/components/BookingCalendar";
 export default function SchedulePage() {
   return (
     <div>
-      <div className="mb-4">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brown-soft">Schedule</p>
-        <h1 className="text-xl font-extrabold text-catcha-chocolate">ตารางนัด</h1>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brown-soft">Schedule</p>
+          <h1 className="text-xl font-extrabold text-catcha-chocolate">ตารางนัด</h1>
+        </div>
+        <Link href="/admin/schedule/care-sheet" className="text-xs font-bold text-latte-deep">
+          พิมพ์เช็กลิสต์ดูแล
+        </Link>
       </div>
       <BookingCalendar />
     </div>
