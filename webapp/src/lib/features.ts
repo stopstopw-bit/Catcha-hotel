@@ -30,6 +30,7 @@ export type FeatureKey =
   | "packages"
   | "pos"
   | "finance"
+  | "customerSpend"
   | "tax"
   | "insights"
   | "birthdays"
@@ -200,6 +201,12 @@ export const FEATURES: FeatureDef[] = [
     hint: "เมนูบันทึกรายรับรายจ่ายของร้าน",
     group: "ขายและการเงิน",
     adminHrefs: ["/admin/finance"],
+  },
+  {
+    key: "customerSpend",
+    label: "สรุปยอดจ่าย / ส่วนลด ในหน้าลูกค้า",
+    hint: "การ์ดบอกว่าลูกค้าแต่ละคนจ่ายเข้าร้านไปทั้งหมดเท่าไหร่ ได้ส่วนลดไปเท่าไหร่ และใช้บริการอะไรไปบ้าง",
+    group: "ขายและการเงิน",
   },
   {
     key: "tax",

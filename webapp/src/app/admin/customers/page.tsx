@@ -16,6 +16,7 @@ import { RegistrationQrSection } from "@/components/LineSetupSection";
 import { AddCustomerModal } from "@/components/AddCustomerModal";
 import { EditCustomerSheet } from "@/components/EditCustomerSheet";
 import { CatServiceHistory } from "@/components/CatServiceHistory";
+import { CustomerSpendSummary } from "@/components/CustomerSpendSummary";
 import type { HistoryBill } from "@/lib/cat-service-history";
 import { pastPriceList, type PastInvoice } from "@/lib/special-price";
 import { lastGroomForPet } from "@/lib/pet-groom-memory";
@@ -3649,6 +3650,10 @@ export default function CustomersPage() {
           </div>
           <AddCatForm customerId={c.id} onAdded={() => open(c.id)} />
         </section>
+
+        {isFeatureOn(config, "customerSpend") && (
+          <CustomerSpendSummary customerId={c.id} reloadKey={selected} />
+        )}
 
         <PastPricesSection bills={selected.history.serviceBills} />
 

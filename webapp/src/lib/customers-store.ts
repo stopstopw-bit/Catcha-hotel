@@ -2255,7 +2255,7 @@ export async function findCancelCreditTopup(
   return memMemberTopups.find((t) => t.sourceInvoiceId === invoiceId);
 }
 
-async function listMemberTopups(customerId: string): Promise<MemberTopupRecord[]> {
+export async function listMemberTopups(customerId: string): Promise<MemberTopupRecord[]> {
   const sb = getSupabase();
   if (sb) {
     const { data } = await sb
