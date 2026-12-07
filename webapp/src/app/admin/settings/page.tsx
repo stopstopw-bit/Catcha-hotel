@@ -1656,9 +1656,9 @@ function PointsTab({
           onChange={setPointsLabel}
         />
         <p className="mt-1 text-[11px] text-brown-soft">
-          {"{points}"} = จำนวนแต้มที่ใช้ · {"{baht}"} = ยอดที่ลด · ลบให้ว่าง = ไม่ต้องบอกว่าแลกแต้มมา
+          {"{points}"} = จำนวนแต้มที่ใช้ · {"{left}"} = แต้มที่ลูกค้าเหลือ · {"{baht}"} = ยอดที่ลด · ลบให้ว่าง = ไม่ต้องบอกว่าแลกแต้มมา
           <br />
-          ตัวอย่างในบิล: ส่วนลด ({(pointsLabel.trim() || "—").replace(/\{points\}/g, "40").replace(/\{baht\}/g, "150")})
+          ตัวอย่างในบิล: ส่วนลด ({(pointsLabel.trim() || "—").replace(/\{points\}/g, "40").replace(/\{left\}/g, "12").replace(/\{baht\}/g, "150")})
         </p>
       </div>
       <button
