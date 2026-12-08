@@ -25,6 +25,7 @@ import {
   resolveFormPostersEn,
   type FormPosterBaseKey,
   type FormPosterKey,
+  type FormCardImagesConfig,
   type FormPostersConfig,
 } from "@/lib/form-posters";
 import { RegisterFormEditor, RegisterFormPreview, resetRegisterForm } from "@/components/RegisterFormEditor";
@@ -1849,6 +1850,7 @@ export default function CardsStudioPage() {
   const [stayForm, setStayForm] = useState<GroomFormConfig>({});
   const [registerForm, setRegisterForm] = useState<RegisterFormConfig>({});
   const [formPosters, setFormPosters] = useState<FormPostersConfig>({});
+  const [formCardImages, setFormCardImages] = useState<FormCardImagesConfig>({});
   const [activeKey, setActiveKey] = useState(CARDS[0].key);
   // เปิดตรงการ์ดที่ต้องการจากลิงก์ (เช่น ?card=missYou จากหน้าลูกค้า)
   useEffect(() => {
@@ -1869,6 +1871,7 @@ export default function CardsStudioPage() {
         setStayForm(cfg.stayForm || {});
         setRegisterForm(cfg.registerForm || {});
         setFormPosters(cfg.formPosters || {});
+        setFormCardImages(cfg.formCardImages || {});
         setTexts({
           summaryBookingTitle: cfg.billing?.summaryBookingTitle || "",
           summaryDepositTitle: cfg.billing?.summaryDepositTitle || "",
@@ -1973,6 +1976,7 @@ export default function CardsStudioPage() {
             stayForm,
             registerForm,
             formPosters,
+            formCardImages,
             // ว่าง = ไม่แตะ (ส่งข้อความว่างให้ลูกค้าไม่ได้)
             ...(texts.followUpMessage?.trim() ? { crm: { followUpMessage: texts.followUpMessage } } : {}),
             billing: {
@@ -2105,13 +2109,41 @@ export default function CardsStudioPage() {
             />
           )}
           {/* ── รูปที่ส่งไปพร้อมการ์ดขอแบบสอบถาม (LINE) ── */}
+          {(activeKey === "intake" || activeKey === "prestay") && (
+            <div className="rounded-catcha-sm bg-paper px-3 py-2.5">
+              <p className="mb-1.5 text-xs font-bold text-brown">ส่งรูปก่อนการ์ดเมื่อไหร่</p>
+              {(
+                [
+                  { v: true, label: "ทุกครั้งที่ส่งการ์ดขอข้อมูล", hint: "แม้การ์ดจะขอแค่สมุดวัคซีน/กดยินยอม (ลูกค้าเก่าก็ได้รูป)" },
+                  { v: false, label: "เฉพาะตอนขอแบบสอบถาม", hint: "ลูกค้าที่ตอบแบบสอบถามแล้วจะไม่ได้รูปซ้ำ" },
+                ] as const
+              ).map((o) => (
+                <label key={String(o.v)} className="flex min-h-[44px] items-center gap-2.5 text-xs font-bold text-brown">
+                  <input
+                    type="radio"
+                    name="formCardImagesEveryTime"
+                    checked={(formCardImages.everyTime !== false) === o.v}
+                    onChange={() => {
+                      setFormCardImages((prev) => ({ ...prev, everyTime: o.v }));
+                      setDirty(true);
+                    }}
+                    className="h-4 w-4 accent-[#4A7348]"
+                  />
+                  <span>
+                    {o.label}
+                    <span className="block text-[11px] font-normal text-brown-soft">{o.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
           {(activeKey === "intake" || activeKey === "prestay") &&
             (
               [
                 {
                   key: "stayCard",
                   title: "รูปที่ส่งไปพร้อมการ์ด — นัดเข้าพัก",
-                  hint: "ส่งทาง LINE ไปก่อนการ์ด เมื่อการ์ดขอ \"ข้อมูลก่อนเข้าพัก\" (ลูกค้าที่ตอบแล้วไม่ได้ซ้ำ) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
+                  hint: "ส่งทาง LINE ไปก่อนการ์ดขอข้อมูลของนัดเข้าพัก — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
                 },
                 {
                   key: "stayBathCard",
@@ -2121,7 +2153,7 @@ export default function CardsStudioPage() {
                 {
                   key: "groomCard",
                   title: "รูปที่ส่งไปพร้อมการ์ด — นัดอาบน้ำ",
-                  hint: "ส่งทาง LINE ไปก่อนการ์ด เมื่อการ์ดขอ \"ประวัติก่อนอาบน้ำ\" (ลูกค้าที่ตอบแล้วไม่ได้ซ้ำ) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
+                  hint: "ส่งทาง LINE ไปก่อนการ์ดขอข้อมูลของนัดอาบน้ำ (การ์ด \"เตรียมตัวก่อนอาบน้ำ\") — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
                 },
               ] as const
             )

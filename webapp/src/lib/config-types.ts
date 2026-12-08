@@ -1,4 +1,4 @@
-import type { FormPostersConfig } from "./form-posters";
+import type { FormCardImagesConfig, FormPostersConfig } from "./form-posters";
 import type { CareSheetConfig } from "./care-sheet";
 import type { RoomType } from "./business";
 import type { GroomFormConfig } from "./groom-form";
@@ -323,6 +323,8 @@ export type SiteConfig = {
   registerForm?: RegisterFormConfig;
   /** รูปโปสเตอร์ของฟอร์มลูกค้า (หน้าแรกก่อนอาบน้ำ/ก่อนเข้าพัก, ด้านบนฟอร์มสมัคร) — ไม่ตั้ง = รูปเริ่มต้น */
   formPosters?: FormPostersConfig;
+  /** ส่งรูปก่อนการ์ดขอข้อมูลทุกครั้ง หรือเฉพาะตอนขอแบบสอบถาม — ตั้งในหลังบ้าน › การ์ด & ฟอร์ม */
+  formCardImages?: FormCardImagesConfig;
   /** ใบเช็กลิสต์ดูแลน้องรายวัน (พิมพ์ติดหน้าห้อง) — มื้อ รอบขับถ่าย ช่องเพิ่ม ตั้งเองได้ในหน้าพิมพ์เช็กลิสต์ */
   careSheet?: CareSheetConfig;
 };
