@@ -379,8 +379,10 @@ export async function GET(req: NextRequest) {
         const consent = await consentCardFor(group, primary, cfg);
         if (consent) intake.push(consent);
       }
-      // ยังไม่เคยตอบแบบสอบถามก่อนอาบน้ำ → ส่งรูปที่ร้านตั้งไว้ไปก่อนการ์ดขอข้อมูล
-      dayMessages.push(...intakeImageMessages(cfg, intake));
+      // มีการ์ดขอข้อมูล → ส่งรูปที่ร้านตั้งไว้ไปก่อนการ์ด (ทุกครั้ง หรือเฉพาะตอนขอแบบสอบถาม ตามที่ร้านตั้ง)
+      dayMessages.push(
+        ...intakeImageMessages(cfg, intake, { service: primary.service === "room" ? "stay" : "groom" })
+      );
       // ขาดหลายเรื่อง = การ์ดใบเดียว ปุ่มเดียวไล่ทีละหน้า (เรื่องเดียว = การ์ดเดิม)
       dayMessages.push(
         ...mergeIntakeCards(
@@ -555,7 +557,7 @@ export async function GET(req: NextRequest) {
       // ยังไม่ได้ตอบแบบสอบถามก่อนเข้าพัก → ส่งรูปที่ร้านตั้งไว้ไปก่อนการ์ด
       if (prestayBundle.length > 0) {
         const withBath = Boolean(inStayBathText(ids, allBookings, cfg));
-        prestayBundle.unshift(...intakeImageMessages(cfg, intake, { withBath }));
+        prestayBundle.unshift(...intakeImageMessages(cfg, intake, { withBath, service: "stay" }));
       }
       // ร้านปิดการ์ดเตรียมตัว และบ้านนี้ไม่มีเรื่องอื่นต้องส่ง — ไม่ส่งอะไร
       if (prestayBundle.length > 0) {

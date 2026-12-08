@@ -208,7 +208,9 @@ async function handlePost(req: NextRequest) {
       )
     );
     // ขอแบบสอบถามก่อนเข้าพัก/ก่อนอาบน้ำ → ส่งรูปที่ร้านตั้งไว้ไปก่อนการ์ด (เกิน 5 ใบ = ไม่ส่งรูป)
-    const pics = intakeImageMessages(cfg, intake);
+    const pics = intakeImageMessages(cfg, intake, {
+      service: parts.includes("stayInfo") || parts.includes("idcard") || !parts.includes("groomInfo") ? "stay" : "groom",
+    });
     if (pics.length > 0 && messages.length + pics.length <= 5) messages.splice(intakeAt, 0, ...pics);
   }
 
