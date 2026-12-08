@@ -2114,15 +2114,15 @@ export default function CardsStudioPage() {
               <p className="mb-1.5 text-xs font-bold text-brown">ส่งรูปก่อนการ์ดเมื่อไหร่</p>
               {(
                 [
+                  { v: false, label: "เฉพาะคนที่ยังไม่เคยกรอกแบบสอบถาม", hint: "ลูกค้าที่ตอบแบบสอบถามแล้วจะไม่ได้รูปซ้ำ (ค่าเริ่มต้น)" },
                   { v: true, label: "ทุกครั้งที่ส่งการ์ดขอข้อมูล", hint: "แม้การ์ดจะขอแค่สมุดวัคซีน/กดยินยอม (ลูกค้าเก่าก็ได้รูป)" },
-                  { v: false, label: "เฉพาะตอนขอแบบสอบถาม", hint: "ลูกค้าที่ตอบแบบสอบถามแล้วจะไม่ได้รูปซ้ำ" },
                 ] as const
               ).map((o) => (
                 <label key={String(o.v)} className="flex min-h-[44px] items-center gap-2.5 text-xs font-bold text-brown">
                   <input
                     type="radio"
                     name="formCardImagesEveryTime"
-                    checked={(formCardImages.everyTime !== false) === o.v}
+                    checked={(formCardImages.everyTime === true) === o.v}
                     onChange={() => {
                       setFormCardImages((prev) => ({ ...prev, everyTime: o.v }));
                       setDirty(true);
@@ -2143,7 +2143,7 @@ export default function CardsStudioPage() {
                 {
                   key: "stayCard",
                   title: "รูปที่ส่งไปพร้อมการ์ด — นัดเข้าพัก",
-                  hint: "ส่งทาง LINE ไปก่อนการ์ดขอข้อมูลของนัดเข้าพัก — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
+                  hint: "ส่งทาง LINE ไปก่อนการ์ดขอข้อมูลของนัดเข้าพัก (เมื่อไหร่ = ตามที่เลือกด้านบน) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
                 },
                 {
                   key: "stayBathCard",
@@ -2153,7 +2153,7 @@ export default function CardsStudioPage() {
                 {
                   key: "groomCard",
                   title: "รูปที่ส่งไปพร้อมการ์ด — นัดอาบน้ำ",
-                  hint: "ส่งทาง LINE ไปก่อนการ์ดขอข้อมูลของนัดอาบน้ำ (การ์ด \"เตรียมตัวก่อนอาบน้ำ\") — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
+                  hint: "ส่งทาง LINE ไปก่อนการ์ดขอข้อมูลของนัดอาบน้ำ (การ์ด \"เตรียมตัวก่อนอาบน้ำ\", เมื่อไหร่ = ตามที่เลือกด้านบน) — สูงสุด 2 รูป ลบรูปหมด = ส่งแค่การ์ด",
                 },
               ] as const
             )
