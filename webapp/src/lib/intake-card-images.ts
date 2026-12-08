@@ -3,7 +3,7 @@
  * - stayCard: ส่งเมื่อการ์ดขอ "ข้อมูลก่อนเข้าพัก" (นัดเข้าพักเท่านั้น)
  * - stayBathCard: แทน stayCard เมื่อนัดเข้าพักนั้นมีอาบน้ำก่อนกลับบ้าน (ฟอร์มรวมเข้าพัก + อาบน้ำ) — รูปเดียวชุดเดียว
  * - groomCard: ส่งเมื่อการ์ดขอ "ประวัติก่อนอาบน้ำ" (นัดอาบน้ำเท่านั้น)
- * ร้านเลือกได้ (config.formCardImages.everyTime, ไม่ตั้ง = ส่งทุกครั้ง):
+ * ร้านเลือกได้ (config.formCardImages.everyTime, ไม่ตั้ง = เฉพาะตอนขอแบบสอบถาม):
  *   - ส่งทุกครั้ง: ส่งรูปของบริการนั้นทุกครั้งที่ส่งการ์ดขอข้อมูล แม้การ์ดจะขอแค่สมุดวัคซีน/ยินยอม
  *   - ส่งเฉพาะตอนขอแบบสอบถาม: ลูกค้าที่ตอบแบบสอบถามแล้วจะไม่ได้รูปซ้ำ
  * ร้านเปลี่ยน/ลบรูปได้ที่หลังบ้าน › การ์ด & ฟอร์ม › การ์ดรวมขอข้อมูล (config.formPosters.stayCard / groomCard)
@@ -51,7 +51,7 @@ export function intakeImageMessages(
       : asks.some((e) => e.kind === "info")
         ? "groom"
         : undefined);
-  if (cfg?.formCardImages?.everyTime !== false && service) {
+  if (cfg?.formCardImages?.everyTime === true && service) {
     if (service === "groom") return images(cfg, "groomCard");
     return images(cfg, opts?.withBath ? "stayBathCard" : "stayCard");
   }

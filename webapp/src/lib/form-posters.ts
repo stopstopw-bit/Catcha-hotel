@@ -15,7 +15,7 @@ export type FormPosterKey = FormPosterBaseKey | "groomEn" | "stayEn" | "register
 export type FormPostersConfig = Partial<Record<FormPosterKey, string[] | null>>;
 
 export type FormCardImagesConfig = {
-  /** true/ไม่ตั้ง = ส่งรูปทุกครั้งที่ส่งการ์ดขอข้อมูล · false = ส่งเฉพาะตอนการ์ดขอแบบสอบถาม (ลูกค้าที่ตอบแล้วไม่ได้รูปซ้ำ) */
+  /** true = ส่งรูปทุกครั้งที่ส่งการ์ดขอข้อมูล · false/ไม่ตั้ง = ส่งเฉพาะตอนการ์ดขอแบบสอบถาม (ลูกค้าที่ตอบแล้วไม่ได้รูปซ้ำ) */
   everyTime?: boolean;
 };
 
