@@ -9,6 +9,7 @@ import type { SiteConfig } from "./config-types";
  */
 export type FeatureKey =
   | "hotel"
+  | "bookedCard"
   | "stayInfo"
   | "idCard"
   | "prestay"
@@ -101,6 +102,12 @@ export const FEATURES: FeatureDef[] = [
     appPaths: ["/app/booking-transport"],
   },
   // ── ข้อมูลก่อนรับน้อง (การ์ด LINE ที่ร้านขอจากลูกค้า) ──
+  {
+    key: "bookedCard",
+    label: "การ์ดยืนยันคิว หลังร้านลงนัด",
+    hint: "บันทึกจองให้ลูกค้าแล้ว ติ๊กส่งการ์ดยืนยันคิวทาง LINE ได้ทันที (วัน เวลา ห้อง/โปรแกรม สถานที่) · แก้ข้อความได้ที่ การ์ด LINE › ยืนยันคิว · ตั้งว่าจะติ๊กไว้ให้หรือไม่ที่ ตั้งค่า › อัตโนมัติ",
+    group: "ข้อมูลก่อนรับน้อง",
+  },
   {
     key: "stayInfo",
     label: "ฟอร์มข้อมูลน้องก่อนเข้าพัก",
@@ -304,6 +311,7 @@ export const FEATURES: FeatureDef[] = [
  * (ชื่อ part เดียวกับ INTAKE_CARDS / AUTO_MESSAGE_TOPICS / ชุดการ์ด)
  */
 export const CARD_FEATURE: Record<string, FeatureKey> = {
+  booked: "bookedCard",
   stayInfo: "stayInfo",
   groomInfo: "groomInfo",
   vaccine: "vaccine",

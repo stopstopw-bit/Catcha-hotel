@@ -162,6 +162,19 @@ export async function multicastLineMessage(to: string[], messages: object[]) {
   return { ok: true, sent };
 }
 
+/** ค่าเริ่มต้นของการ์ดที่ใช้หน้าตาเดียวกับ "กำหนดการนัด" (เช่น ยืนยันคิว) — ร้านแก้ทับได้ใน cards.<key>.texts */
+export type AppointmentCardVariant = {
+  headerTitle: string;
+  introLine: string;
+  /** ข้อความแจ้งเตือนบนมือถือ — {cat} {date} */
+  altText: string;
+};
+
+function fillAltText(tpl: string, cat: string, date: string) {
+  // LINE จำกัด altText ไม่เกิน 400 ตัวอักษร
+  return tpl.replace(/\{cat\}/g, cat).replace(/\{date\}/g, date).slice(0, 400);
+}
+
 export function buildAppointmentConfirmFlex(booking: {
   id: string;
   catName: string;
@@ -188,7 +201,9 @@ export function buildAppointmentConfirmFlex(booking: {
   mapsUrl?: string;
   location?: string;
   businessName?: string;
-}, style?: CardStyleConfig) {
+  /** อาบน้ำก่อนกลับบ้านของการเข้าพักนี้ (ดู inStayBathText) — โชว์เป็นแถวแยกในการ์ด */
+  bathText?: string;
+}, style?: CardStyleConfig, variant?: AppointmentCardVariant) {
   const st = style || {};
   const show = (k: string) => st.show?.[k] !== false;
   // ป้ายกำกับทุกอันแก้ได้จากหน้าตั้งค่าการ์ด (cards.<key>.texts.<slot>) — ไม่ตั้ง = ใช้ค่าเดิม
@@ -216,7 +231,10 @@ export function buildAppointmentConfirmFlex(booking: {
     booking.notes?.trim() ||
     t("notesFallback", "มีอะไรเพิ่มเติม ทักแชท LINE ได้เลยค่ะ");
 
-  const altText = `กำหนดการนัด ${politeCat(booking.catName)} — ${dateText}`;
+  // การ์ดยืนยันคิว (ส่งหลังร้านลงนัด) ใช้หน้าตาเดียวกัน แค่หัวการ์ด/บรรทัดเปิด/ข้อความแจ้งเตือนต่างกัน
+  const altText = variant
+    ? fillAltText(t("altText", variant.altText), politeCat(booking.catName), dateText)
+    : `กำหนดการนัด ${politeCat(booking.catName)} — ${dateText}`;
 
   const flex = {
     type: "flex",
@@ -232,7 +250,7 @@ export function buildAppointmentConfirmFlex(booking: {
         contents: [
           {
             type: "text",
-            text: t("headerTitle", "📅 กำหนดการนัด"),
+            text: t("headerTitle", variant?.headerTitle || "📅 กำหนดการนัด"),
             color: st.headerTextColor || "#FFFFFF",
             weight: "bold",
             size: "sm",
@@ -254,7 +272,7 @@ export function buildAppointmentConfirmFlex(booking: {
           },
           {
             type: "text",
-            text: `${t("introLine", "แจ้งกำหนดการนัด 🗓️")}\n${politeName(booking.customerName)}`,
+            text: `${t("introLine", variant?.introLine || "แจ้งกำหนดการนัด 🗓️")}\n${politeName(booking.customerName)}`,
             size: "xs",
             color: "#A2907E",
             margin: "md",
@@ -271,6 +289,9 @@ export function buildAppointmentConfirmFlex(booking: {
                   booking.programText || groomProgramName(booking.groomProgram)
                 ),
               ]
+            : []),
+          ...(booking.bathText
+            ? [flexDetailRow("🛁", t("bathLabel", "อาบน้ำก่อนกลับบ้าน"), booking.bathText)]
             : []),
           ...(show("location") && booking.location
             ? [flexDetailRow("📍", t("locationLabel", "สถานที่"), booking.location)]

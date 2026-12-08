@@ -2340,6 +2340,7 @@ const AUTOMATION_DEFAULT = {
   reviewRequestEnabled: true,
   reviewRequestDaysAfter: 1,
   receiptOnPaidEnabled: true,
+  bookedCardOnSave: true,
   groomInfoEnabled: true,
   intakeAutoEnabled: true,
   freeLitterMinNights: 3,
@@ -2637,6 +2638,18 @@ function AutomationTab({
             ใส่ 0 = ส่งวันเช็คเอาท์เลย (ไม่ต้องรอวันก่อนหน้า)
           </p>
         )}
+      </div>
+
+      <div className="rounded-catcha-sm border border-catcha-line p-3">
+        <Toggle
+          label="บันทึกจองให้ลูกค้า → ติ๊กส่งการ์ดยืนยันคิวทาง LINE ไว้ให้เลย"
+          checked={form.bookedCardOnSave !== false}
+          onChange={(v) => set({ bookedCardOnSave: v })}
+        />
+        <p className="mt-1 text-[10px] text-brown-soft">
+          หน้าบันทึกจองมีช่องติ๊ก &quot;ส่งการ์ดยืนยันคิว&quot; เอาติ๊กออกได้ทุกครั้ง · ปิดไว้ = ช่องไม่ติ๊กไว้ให้ ร้านติ๊กเองเมื่ออยากส่ง ·
+          ส่งซ้ำได้ที่ปุ่ม ส่ง LINE › ยืนยันคิว · แก้ข้อความที่ การ์ด LINE › ยืนยันคิว
+        </p>
       </div>
 
       <div className="rounded-catcha-sm border border-catcha-line p-3">

@@ -69,3 +69,13 @@ export const BIRTHDAY_CARD_DEFAULTS = {
 export function fillCardText(text: string, vars: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
+
+/**
+ * การ์ดยืนยันคิว (cards.bookingBooked) — ส่งหลังร้านลงนัดให้ลูกค้า หน้าตาเหมือนการ์ดกำหนดการนัด
+ * altText = ข้อความแจ้งเตือนบนมือถือ ใช้ได้: {cat} {date}
+ */
+export const BOOKED_CARD_DEFAULTS = {
+  headerTitle: "✅ ยืนยันคิวเรียบร้อย",
+  introLine: "ร้านลงคิวให้เรียบร้อยแล้วค่ะ ขอบคุณที่ไว้ใจให้เราดูแลนะคะ 🧡",
+  altText: "ยืนยันคิว {cat} — {date}",
+};

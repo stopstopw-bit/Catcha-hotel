@@ -55,6 +55,7 @@ export function getDefaultSiteConfig(): SiteConfig {
         reviewRequestEnabled: true,
         reviewRequestDaysAfter: 1,
         receiptOnPaidEnabled: true,
+        bookedCardOnSave: true,
         groomInfoEnabled: true,
         intakeAutoEnabled: true,
         freeLitterMinNights: 3,

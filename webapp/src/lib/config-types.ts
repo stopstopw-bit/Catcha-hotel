@@ -143,6 +143,8 @@ export type AutomationConfig = {
   reviewRequestDaysAfter: number;
   /** ตอนกดรับชำระเงิน ถามร้านว่าจะส่งใบเสร็จ (การ์ด LINE) ให้ลูกค้าเลยไหม — ไม่มีค่า = ถาม */
   receiptOnPaidEnabled?: boolean;
+  /** บันทึกจองให้ลูกค้า → ติ๊ก "ส่งการ์ดยืนยันคิวทาง LINE" ไว้ให้เลย (ร้านเอาติ๊กออกได้ทุกครั้ง) — ไม่มีค่า = ติ๊กไว้ */
+  bookedCardOnSave?: boolean;
   /** ลูกค้าส่งสลิปในแชท LINE → ตรวจกับธนาคาร (EasySlip) ลงบิล + ส่งใบเสร็จเอง — ไม่มีค่า = เปิด (ทำงานเมื่อใส่คีย์ EasySlip แล้ว) ดู src/lib/slip-auto.ts */
   slipAutoEnabled?: boolean;
   /** อ่าน QR ในรูปเองก่อน — รูปไม่มี QR สลิป (รูปแมว ฯลฯ) ไม่ส่ง EasySlip ไม่เสียโควต้า · ไม่มีค่า = เปิด */
