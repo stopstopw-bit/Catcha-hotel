@@ -211,7 +211,7 @@ const DAILY_ANGLES = [
   "เล่ากระชับ อบอุ่น มีประโยคที่ทำให้เจ้าของยิ้มได้ 1 ประโยค",
 ];
 
-export function dailyUpdatePrompt(input: DailyUpdateInput): { system: string; prompt: string; maxTokens: number } {
+export function dailyUpdatePrompt(input: DailyUpdateInput): { system: string; prompt: string; maxTokens: number; fast: boolean } {
   const picked = input.picks.map((id) => CHIP_BY_ID.get(id)).filter((c): c is DailyChip => !!c);
   const groups = DAILY_GROUPS.map((g) => {
     const items = g.chips.filter((c) => picked.includes(c));
@@ -253,34 +253,110 @@ export function dailyUpdatePrompt(input: DailyUpdateInput): { system: string; pr
     .filter(Boolean)
     .join("\n");
 
-  return { system, prompt, maxTokens: 600 };
+  return { system, prompt, maxTokens: 600, fast: true };
 }
 
-/** ข้อความสำเร็จรูป — ใช้ตอนยังไม่ได้ใส่คีย์ AI หรือ AI ล่ม (พนักงานแก้ต่อเองได้) */
+/** สุ่ม 1 สำนวน */
+const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+/** สำนวนต่อชิป (ร้อยเป็นประโยคเล่า ไม่ใช่ลอกชื่อปุ่ม) · สุ่มทุกครั้ง กด "เขียนใหม่" แล้วได้สำนวนใหม่ */
+const PHRASES: Record<string, string[]> = {
+  eat_all: ["มีกินอาหารไปหมดถ้วยเลยค่ะ", "กินเก่งมาก หมดชามเลยนะคะ", "ข้าวหมดเกลี้ยงเลยค่า"],
+  eat_ok: ["มีกินอาหารไปปกติดีค่ะ", "กินข้าวได้ตามปกตินะคะ", "ทานอาหารไปได้ปกติค่า"],
+  eat_less: ["มีกินอาหารไปนิดหน่อยค่ะ", "ยังกินได้ไม่เยอะเท่าไหร่นะคะ", "กินอาหารไปบ้างแล้วค่ะ แต่ยังน้อยอยู่"],
+  eat_none: ["ยังไม่ค่อยแตะอาหารเท่าไหร่นะคะ", "ยังไม่ค่อยกินข้าวค่ะ"],
+  treat: ["ได้ขนมแมวเลียไปด้วย ชอบมากเลยค่ะ", "มีแอบได้ขนมแมวเลียด้วยนะคะ"],
+  water: ["กินน้ำดีด้วยค่ะ", "มีกินน้ำเรื่อยๆ ดีเลยค่ะ"],
+  water_less: ["ยังกินน้ำน้อยอยู่นิดนึงนะคะ"],
+  meds: ["ทานยาตามเวลาเรียบร้อยค่ะ", "ป้อนยาตามเวลาเรียบร้อยแล้วนะคะ"],
+  relaxed: ["อารมณ์ดี ผ่อนคลายเลยค่ะ", "ดูชิวๆ อารมณ์ดีเลยนะคะ"],
+  cuddle: ["ขี้อ้อนมาก เข้ามาหาพี่เลี้ยงตลอดเลยค่ะ", "อ้อนเก่งมากเลยค่า"],
+  explore: ["เริ่มกล้าออกมาเดินสำรวจแล้วนะคะ", "กล้าออกมาสำรวจรอบๆ แล้วค่ะ"],
+  rub: ["เดินไถทุกสิ่งเลยค่ะ", "มาเดินไถคลอเคลียพี่เลี้ยงด้วยนะคะ"],
+  near_ok: ["ให้อยู่ใกล้ๆ ได้แล้วค่ะ", "ยอมให้พี่เลี้ยงนั่งใกล้ๆ แล้วนะคะ"],
+  no_touch: ["ยังไม่ค่อยให้จับตัวนะคะ", "ยังไม่ให้จับตัวเท่าไหร่ค่ะ"],
+  startle: ["ยังมีตกใจเสียงรอบข้างอยู่บ้างค่ะ", "ยังตกใจเสียงอยู่นิดหน่อยนะคะ"],
+  stress: ["ยังเครียดนิดๆ กำลังปรับตัวอยู่ค่ะ", "ยังปรับตัวอยู่ค่ะ มีเครียดบ้างนิดหน่อย"],
+  hide: ["ยังชอบซ่อนตัวอยู่ในห้องค่ะ", "ยังหลบอยู่ในมุมของน้องนะคะ"],
+  hiss: ["ยังมีขู่อยู่บ้างค่ะ", "ยังขู่ฟ่อใส่พี่เลี้ยงอยู่นะคะ"],
+  swat: ["ยังมีตะปบเวลาเข้าใกล้อยู่ค่ะ", "ยังดุ ตบมืออยู่บ้างนะคะ"],
+  meow: ["ร้องเรียกบ่อยอยู่ค่ะ", "มีร้องเรียกพี่เลี้ยงบ่อยๆ นะคะ"],
+  view: ["พาออกมาชมวิวเรียบร้อยค่ะ", "ได้ออกมาชมวิวด้วยนะคะ"],
+  walk: ["ปล่อยออกมาเดินเล่นนอกห้องเรียบร้อยค่ะ", "ได้ออกมาเดินเล่นข้างนอกด้วยค่า"],
+  toy: ["เล่นของเล่นกับพี่เลี้ยงด้วยนะคะ", "เล่นของเล่นสนุกเลยค่ะ"],
+  wand: ["เล่นไม้ตกแมวกับพี่เลี้ยง กระโดดตะครุบใหญ่เลยค่ะ", "เล่นไม้ตกแมวสนุกเลยนะคะ"],
+  climb: ["ปีนคอนโด ลับเล็บอย่างเพลินค่ะ", "ขึ้นไปปีนคอนโดลับเล็บด้วยนะคะ"],
+  window: ["นั่งดูวิวริมหน้าต่างเพลินเลยค่ะ", "ชอบนั่งดูวิวริมหน้าต่างค่า"],
+  pet: ["ยอมให้ลูบ ให้อุ้มแล้วนะคะ", "ให้พี่เลี้ยงลูบหัวอุ้มได้แล้วค่ะ"],
+  lap: ["อุ้มมานั่งตักก็ไม่ดิ้นเลยค่ะ", "ได้อุ้มมานั่งตักด้วยนะคะ"],
+  self_out: ["โดดออกมาเองเลยค่ะ", "เปิดประตูปุ๊บ โดดออกมาเองเลยค่า"],
+  sleep: ["นอนหลับสบายเลยค่ะ", "งีบหลับสบายๆ ในห้องนะคะ"],
+  brush: ["แปรงขนให้เรียบร้อยค่ะ"],
+  bath: ["อาบน้ำตัวหอมแล้วนะคะ"],
+  nails: ["ตัดเล็บให้เรียบร้อยค่ะ"],
+  eyes: ["เช็ดตาเช็ดหูให้แล้วนะคะ"],
+  room_clean: ["ทำความสะอาดห้องให้เรียบร้อยค่ะ"],
+  litter_new: ["เปลี่ยนทรายใหม่ให้แล้วนะคะ"],
+  water_new: ["เปลี่ยนน้ำสะอาดให้แล้วค่ะ"],
+};
+
+/** ข้อความสำเร็จรูป — ใช้ตอนยังไม่ได้ใส่คีย์ AI หรือ AI ล่ม (พนักงานแก้ต่อเองได้) · สุ่มสำนวนทุกครั้ง */
 export function dailyUpdateFallback(input: DailyUpdateInput): string {
   const who = catsText(input.catNames);
   const picked = new Set(input.picks);
-  const of = (g: string) =>
-    DAILY_GROUPS.find((x) => x.id === g)!
-      .chips.filter((c) => picked.has(c.id))
-      .map((c) => c.label);
-  const lines: string[] = [`สวัสดีค่ะ อัพเดท${who}${DAILY_PERIOD_LABEL[input.period || "morning"]}นี้นะคะ`];
-  const pee = of("pee");
-  const poo = of("poo");
-  if (picked.has("pee_ok") && picked.has("poo_ok")) lines.push("น้องมีเข้าห้องน้ำ อึและฉี่เรียบร้อยค่ะ");
-  else if (pee.length || poo.length) lines.push(`${[...pee, ...poo].join(" ")}นะคะ`);
-  const eat = [...of("eat"), ...of("food")];
-  if (eat.length) lines.push(`${eat.join(" ")}ค่ะ`);
-  const rest = [...of("play"), ...of("settle"), ...of("care")];
-  if (rest.length) lines.push(`${rest.join(" ")}ค่า`);
+  const say = (ids: string[]) => ids.filter((id) => picked.has(id) && PHRASES[id]).map((id) => pick(PHRASES[id]));
+  const ids = (g: string) => DAILY_GROUPS.find((x) => x.id === g)!.chips.map((c) => c.id);
+  const period = DAILY_PERIOD_LABEL[input.period || "morning"];
+  const since = input.period === "evening" ? "ช่วงกลางวัน" : "เมื่อคืน";
+
+  const lines: string[] = [
+    pick([`สวัสดีค่ะ อัพเดท${who}${period}นี้นะคะ`, `สวัสดีค่า อัพเดท${who}${period}นี้ค่า`, `สวัสดีค่ะ อัพเดท${who}${period}วันนี้นะคะ`]),
+  ];
+
+  // ห้องน้ำ
+  const peeOk = picked.has("pee_ok");
+  const pooOk = picked.has("poo_ok");
+  if (peeOk && pooOk) {
+    lines.push(pick([`${since}น้องมีเข้าห้องน้ำ อึและฉี่เรียบร้อยค่ะ`, `มีเข้าห้องน้ำ อึและฉี่ปกติดีค่า`, `${since}อึฉี่ปกติดีเลยนะคะ`]));
+  } else {
+    const t: string[] = [];
+    if (peeOk) t.push("ฉี่ปกติดี");
+    if (pooOk) t.push("อึปกติดี");
+    if (picked.has("pee_less")) t.push("ฉี่ยังน้อยอยู่");
+    if (picked.has("pee_none")) t.push("ยังไม่ฉี่");
+    if (picked.has("pee_out")) t.push("มีฉี่นอกกระบะไปนิดนึง");
+    if (picked.has("poo_soft")) t.push("อึออกนิ่มๆ");
+    if (picked.has("poo_hard")) t.push("อึค่อนข้างแข็ง");
+    if (picked.has("poo_none")) t.push("ยังไม่อึ");
+    if (picked.has("poo_out")) t.push("มีอึนอกกระบะไปนิดนึง");
+    if (t.length) lines.push(`${since}น้อง${t.join(" ")}นะคะ ทางร้านคอยดูให้อยู่ค่ะ`);
+  }
+
+  const eat = say([...ids("eat"), ...ids("food")]);
+  if (eat.length) lines.push(eat.join(" "));
+  const play = say(ids("play"));
+  if (play.length) lines.push(`${pick(["", `${period}`, "วันนี้"])}${play.join(" ")}`.trim());
+  // เรื่องที่ยังปรับตัวก่อน แล้วตามด้วยความคืบหน้าดีๆ ("ยังไม่ให้จับตัว แต่ให้อยู่ใกล้ได้แล้ว")
+  const settleChips = DAILY_GROUPS.find((x) => x.id === "settle")!.chips;
+  const settleBad = say(settleChips.filter((c) => c.watch).map((c) => c.id));
+  const settleGood = say(settleChips.filter((c) => !c.watch).map((c) => c.id));
+  if (settleBad.length && settleGood.length) lines.push(`${settleBad.join(" ")} แต่${settleGood.join(" ")}`);
+  else if (settleBad.length || settleGood.length) lines.push([...settleBad, ...settleGood].join(" "));
+  const care = say(ids("care"));
+  if (care.length) lines.push(care.join(" "));
   if (input.note?.trim()) lines.push(input.note.trim());
+
   const adjusting = ["stress", "hide", "hiss", "swat", "meow", "no_touch", "startle", "eat_less", "eat_none", "poo_none", "pee_none"].some((id) =>
     picked.has(id)
   );
   lines.push(
     adjusting
-      ? "น้องเพิ่งมาที่ใหม่ อาจต้องใช้เวลาปรับตัวนิดนึงนะคะ ทางร้านค่อยๆให้เวลาน้อง และคอยดูอยู่ตลอดค่ะ"
-      : "รวมๆแล้วน้องสบายดี ไม่ต้องห่วงนะคะ"
+      ? pick([
+          "น้องเพิ่งมาที่ใหม่ อาจต้องใช้เวลาปรับตัวนิดนึงนะคะ ทางร้านค่อยๆ ให้เวลาน้อง คอยดูอยู่ตลอดค่ะ",
+          "เป็นปกติของน้องแมวที่เพิ่งย้ายที่ค่ะ ร้านไม่บังคับน้อง ค่อยๆ ให้เวลา คิดว่าอีกวันสองวันน่าจะชิวขึ้นนะคะ",
+          "รวมๆ แล้วน้องค่อยๆ ปรับตัวได้ค่ะ พี่เลี้ยงแวะดูเป็นระยะ ไม่ต้องห่วงนะคะ",
+        ])
+      : pick(["รวมๆ แล้วน้องสบายดี ไม่ต้องห่วงนะคะ 🥰", "น้องสบายดีมากค่ะ ไม่ต้องห่วงเลยนะคะ", "วันนี้น้องอารมณ์ดี อยู่สบายเลยค่า 🥰"])
   );
   return lines.join("\n");
 }

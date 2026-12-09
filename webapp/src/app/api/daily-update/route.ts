@@ -6,7 +6,7 @@ import { getSiteConfig } from "@/lib/config-store";
 import { politeCat, buildDailyUpdateFlex } from "@/lib/line";
 import { formatThaiDateShort } from "@/lib/format-thai-date";
 import { bangkokToday } from "@/lib/bangkok-date";
-import { generateAiText } from "@/lib/ai-text";
+import { generateAiText, aiErrorThai } from "@/lib/ai-text";
 import { storeBroadcastImage } from "@/lib/broadcast-image-store";
 import { uploadDataUrlToStorage } from "@/lib/supabase/storage";
 import { getAppUrlFromEnv } from "@/lib/line-config";
@@ -19,6 +19,7 @@ import {
 } from "@/lib/daily-update";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /** ชื่อน้องในโหมดลองเล่น */
 const DEMO_CAT = "น้องมะลิ";
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
       text: dailyUpdateFallback(input),
       ai: null,
       reason: "error",
-      error: e instanceof Error ? e.message.slice(0, 400) : "AI error",
+      error: aiErrorThai(e instanceof Error ? e.message : String(e)),
     });
   }
 }
