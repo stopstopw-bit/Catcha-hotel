@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { getSiteConfig } from "@/lib/config-store";
 import SiteFooter from "@/components/SiteFooter";
+import { AreaQuickLinks, AreaBoost, AreaReadMore, roomUnits } from "@/components/AreaBoost";
 
 /** หน้าประจำโซนบางนา–เมกาบางนา (Local SEO area page) — เนื้อหาเฉพาะโซน ไม่ซ้ำหน้าอื่น */
 
@@ -61,6 +62,10 @@ const FAQS = [
     q: "ไปเที่ยวต่างประเทศ ฝากแมวยาวๆ ได้ไหม?",
     a: "ได้ค่ะ รับฝากทั้งรายวันและรายเดือน ลูกค้าโซนบางนาที่บินจากสุวรรณภูมิสะดวกมาก เพราะร้านอยู่ฝั่งตะวันออกของกรุงเทพฯ แวะส่งน้องก่อนไปสนามบินได้เลย พัก 3 คืนขึ้นไปฟรีทรายแมว",
   },
+  {
+    q: "ฝากแมวแล้วให้อาบน้ำก่อนรับกลับได้ไหม?",
+    a: "ได้ค่ะ จองฝากพร้อมอาบน้ำก่อนกลับบ้านได้ในครั้งเดียว น้องกลับบ้านตัวหอม ขนนุ่ม หรือจะมาอาบอย่างเดียวก็ได้ อาบแบบ Private รับทีละบ้าน (ร้านไม่มีบริการตัดขน) ดูราคาได้ที่หน้าอาบน้ำแมว บางนา ค่ะ",
+  },
 ];
 
 function jsonLd() {
@@ -105,6 +110,7 @@ export default async function CatHotelBangnaPage() {
         ใช้เส้นศรีนครินทร์หรือเทพารักษ์ถึงร้านใน 10-20 นาที ทุกห้องเป็นห้องแอร์ส่วนตัว
         มี CCTV ให้เปิดดูน้องได้ตลอด พี่เลี้ยงส่งรูป-วิดีโอรายงานเช้า-เย็นทุกวันทาง LINE
       </p>
+      <AreaQuickLinks area="bangna" config={config} />
 
       {/* เส้นทางจากโซนบางนา */}
       <h2 className="mt-8 text-lg font-extrabold text-catcha-chocolate">
@@ -174,9 +180,11 @@ export default async function CatHotelBangnaPage() {
       </div>
       <p className="mt-3 text-center text-xs">
         <Link href="/cat-hotel" className="font-bold text-latte-deep underline">
-          ดูห้องพักทั้งหมด 13 แบบ + รูปจริง →
+          ดูห้องพักทั้งหมด {config.rooms.length} แบบ (รวม {roomUnits(config)} ห้อง) + รูปจริง →
         </Link>
       </p>
+
+      <AreaBoost area="bangna" config={config} />
 
       {/* FAQ โซน */}
       <h2 className="mt-10 text-lg font-extrabold text-catcha-chocolate">❓ คำถามจากลูกค้าโซนบางนา</h2>
@@ -188,6 +196,8 @@ export default async function CatHotelBangnaPage() {
           </div>
         ))}
       </div>
+
+      <AreaReadMore area="bangna" />
 
       {/* CTA */}
       <div className="mt-10 rounded-catcha bg-gradient-to-br from-honey/35 via-card to-latte/15 p-6 text-center shadow-catcha">

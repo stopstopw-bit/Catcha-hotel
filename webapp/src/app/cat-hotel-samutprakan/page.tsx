@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { getSiteConfig } from "@/lib/config-store";
 import SiteFooter from "@/components/SiteFooter";
+import { AreaQuickLinks, AreaBoost, AreaReadMore } from "@/components/AreaBoost";
 
 /** หน้าประจำโซนเทพารักษ์–หนามแดง–สมุทรปราการ (Local SEO area page) — โซนบ้านของร้านเอง */
 
@@ -64,6 +65,10 @@ const FAQS = [
     q: "มีบริการรับ-ส่งในสมุทรปราการไหม?",
     a: "มีค่ะ รับ-ส่งถึงบ้านทั่วโซนเทพารักษ์ หนามแดง สำโรง ปากน้ำ บางพลี บางแก้ว คิดตามระยะทาง เริ่มต้นเบาๆ เพราะอยู่โซนเดียวกัน แจ้งพิกัดทางไลน์เพื่อเช็กราคาค่ะ",
   },
+  {
+    q: "ฝากแมวแล้วให้อาบน้ำก่อนรับกลับได้ไหม?",
+    a: "ได้ค่ะ คุณแม่แถวเทพารักษ์–หนามแดงจองแบบนี้บ่อยมาก ฝากน้องแล้วพี่เลี้ยงพาอาบน้ำก่อนกลับบ้าน จองครั้งเดียวบิลเดียว หรือจะมาอาบอย่างเดียวก็ได้ (ร้านไม่มีบริการตัดขน) ดูราคาที่หน้าอาบน้ำแมว สมุทรปราการ ค่ะ",
+  },
 ];
 
 function jsonLd() {
@@ -103,6 +108,7 @@ export default async function CatHotelSamutprakanPage() {
         ใกล้บ้านพอที่จะแวะเยี่ยมน้องระหว่างฝากได้ ร้านเป็นระบบปิด รับจำนวนจำกัดต่อวัน
         ทุกห้องเป็นห้องแอร์ส่วนตัว มี CCTV และรายงานรูป-วิดีโอเช้า-เย็นทุกวัน
       </p>
+      <AreaQuickLinks area="samutprakan" config={config} />
 
       {/* จุดเด่นสำหรับคนโซนนี้ */}
       <h2 className="mt-8 text-lg font-extrabold text-catcha-chocolate">
@@ -162,6 +168,8 @@ export default async function CatHotelSamutprakanPage() {
         </Link>
       </p>
 
+      <AreaBoost area="samutprakan" config={config} />
+
       {/* FAQ โซน */}
       <h2 className="mt-10 text-lg font-extrabold text-catcha-chocolate">
         ❓ คำถามจากลูกค้าโซนสมุทรปราการ
@@ -174,6 +182,8 @@ export default async function CatHotelSamutprakanPage() {
           </div>
         ))}
       </div>
+
+      <AreaReadMore area="samutprakan" />
 
       {/* CTA */}
       <div className="mt-10 rounded-catcha bg-gradient-to-br from-honey/35 via-card to-latte/15 p-6 text-center shadow-catcha">

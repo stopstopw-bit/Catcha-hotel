@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { getSiteConfig } from "@/lib/config-store";
 import SiteFooter from "@/components/SiteFooter";
+import { AreaQuickLinks, AreaBoost, AreaReadMore } from "@/components/AreaBoost";
 import MapEmbed from "@/components/MapEmbed";
 import { getAppUrl } from "@/lib/app-url";
 import { localBusinessNode, breadcrumbNode, faqNode, SHOP_ADDRESS } from "@/lib/seo-schema";
@@ -63,6 +64,10 @@ const FAQS = [
     q: "มีรับ-ส่งน้องในบางพลีไหม?",
     a: "มีค่ะ รับ-ส่งถึงบ้านทั่วบางพลี บางแก้ว กิ่งแก้ว บางนา เทพารักษ์ คิดตามระยะทาง แจ้งพิกัดทางไลน์เพื่อเช็กราคาค่ะ",
   },
+  {
+    q: "กลับจากต่างประเทศ อยากให้น้องอาบน้ำก่อนรับกลับได้ไหม?",
+    a: "ได้ค่ะ ตอนจองฝากบอกพี่เลี้ยงว่าอยากอาบน้ำก่อนกลับบ้าน วันรับน้องจะตัวหอมพร้อมกลับเลย หรือจะมาอาบอย่างเดียวก็ได้ อาบแบบ Private รับทีละบ้าน (ร้านไม่มีบริการตัดขน) ดูราคาที่หน้าอาบน้ำแมว บางพลี ค่ะ",
+  },
 ];
 
 function jsonLd() {
@@ -94,6 +99,7 @@ export default async function CatHotelBangphliPage() {
         ทุกห้องเป็นห้องแอร์ส่วนตัว มี CCTV ให้เจ้าของดูน้องได้ พี่เลี้ยงทำความสะอาดทุกวัน
         พาเล่นวันละ 2 รอบ และส่งรูปพร้อมรายงานทาง LINE เช้า-เย็นทุกวัน
       </p>
+      <AreaQuickLinks area="bangphli" config={config} />
 
       <h2 className="mt-8 text-lg font-extrabold text-catcha-chocolate">✈️ ฝากแมวก่อนบิน สุวรรณภูมิ</h2>
       <p className="mt-2 text-sm leading-relaxed text-brown-soft">
@@ -135,6 +141,8 @@ export default async function CatHotelBangphliPage() {
 
       <MapEmbed title="📍 แผนที่ร้าน บางพลี" />
 
+      <AreaBoost area="bangphli" config={config} />
+
       <h2 className="mt-10 text-lg font-extrabold text-catcha-chocolate">❓ คำถามจากลูกค้าบางพลี</h2>
       <div className="mt-3 space-y-3">
         {FAQS.map((f, i) => (
@@ -144,6 +152,8 @@ export default async function CatHotelBangphliPage() {
           </div>
         ))}
       </div>
+
+      <AreaReadMore area="bangphli" />
 
       <div className="mt-10 rounded-catcha bg-gradient-to-br from-honey/35 via-card to-latte/15 p-6 text-center shadow-catcha">
         <h2 className="text-lg font-extrabold text-catcha-chocolate">คนบางพลี ทักมาเลย 🧡</h2>
