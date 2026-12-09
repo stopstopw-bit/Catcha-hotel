@@ -29,12 +29,12 @@ function aiKeyFor(p: AiProvider) {
   return !!process.env.GEMINI_API_KEY;
 }
 
-async function postJson(url: string, headers: Record<string, string>, body: unknown) {
+async function postJson(url: string, headers: Record<string, string>, body: unknown, timeoutMs = 25_000) {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -44,8 +44,7 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
   return data;
 }
 
-/** ส่ง system + user prompt ไปให้ AI → ข้อความที่ได้ (ตัดช่องว่างหัวท้ายแล้ว) · ไม่มีคีย์ = null */
-export async function generateAiText(opts: {
+type AiOpts = {
   system: string;
   prompt: string;
   maxTokens?: number;
@@ -54,27 +53,97 @@ export async function generateAiText(opts: {
   fast?: boolean;
   /** บังคับใช้เจ้านี้เท่านั้น (ไม่มีคีย์เจ้านี้ = null) — เช่น ตอบแชทลูกค้าใช้ ChatGPT ตามที่ร้านเลือก */
   only?: AiProvider;
-}): Promise<{ text: string; provider: AiProvider } | null> {
-  const provider = opts.only ? (aiKeyFor(opts.only) ? opts.only : null) : aiProvider();
-  if (!provider) return null;
+};
+
+/** เจ้าที่มีคีย์ทั้งหมด เรียงตามลำดับที่ใช้ (AI_PROVIDER ขึ้นก่อน) */
+function providerChain(): AiProvider[] {
+  const first = aiProvider();
+  if (!first) return [];
+  const all: AiProvider[] = ["openai", "anthropic", "gemini"];
+  return [first, ...all.filter((p) => p !== first && aiKeyFor(p))];
+}
+
+/** ข้อความ error → ภาษาไทยสั้นๆ ให้พนักงานเข้าใจ */
+export function aiErrorThai(msg: string): string {
+  if (/quota|RESOURCE_EXHAUSTED|rate.?limit|429|insufficient_quota/i.test(msg)) return "AI ใช้ครบโควต้าแล้ว";
+  if (/high demand|overloaded|UNAVAILABLE|503|529/i.test(msg)) return "AI มีคนใช้เยอะ ระบบไม่ว่าง";
+  if (/timeout|aborted/i.test(msg)) return "AI ตอบช้าเกินไป";
+  if (/API key|PERMISSION_DENIED|invalid_api_key|401|Incorrect API key/i.test(msg)) return "คีย์ AI ไม่ถูกต้อง";
+  return "AI ไม่ตอบ";
+}
+
+/**
+ * ส่ง system + user prompt ไปให้ AI → ข้อความที่ได้ (ตัดช่องว่างหัวท้ายแล้ว) · ไม่มีคีย์ = null
+ * ใส่คีย์ไว้หลายเจ้า → เจ้าแรกล่ม/โควต้าหมด จะลองเจ้าถัดไปให้เอง
+ */
+export async function generateAiText(opts: AiOpts): Promise<{ text: string; provider: AiProvider } | null> {
+  const chain = opts.only ? (aiKeyFor(opts.only) ? [opts.only] : []) : providerChain();
+  if (!chain.length) return null;
+  const errors: string[] = [];
+  for (const provider of chain) {
+    try {
+      const text = await generateWith(provider, opts);
+      if (text) return { text, provider };
+      errors.push(`${provider}: ตอบว่าง`);
+    } catch (e) {
+      errors.push(`${provider}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  throw new Error(errors.join(" || "));
+}
+
+/** รุ่น ChatGPT ที่ลองตามลำดับ — รุ่นไหนเลิกให้บริการ จะข้ามไปรุ่นถัดไปเอง */
+const OPENAI_FALLBACK_MODELS = ["gpt-4o-mini", "gpt-4.1-mini", "gpt-5-mini"];
+let openaiWorking: string | null = null;
+
+async function generateOpenAi(opts: AiOpts, maxTokens: number): Promise<string> {
+  const preferred = (opts.only === "openai" && process.env.OPENAI_CHAT_MODEL) || process.env.OPENAI_MODEL;
+  const models = [...new Set([preferred, openaiWorking, ...OPENAI_FALLBACK_MODELS].filter((m): m is string => !!m))];
+  const errors: string[] = [];
+  for (const model of models) {
+    const call = (withTemp: boolean) =>
+      postJson(
+        "https://api.openai.com/v1/chat/completions",
+        { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+        {
+          model,
+          // รุ่นคิดได้ (gpt-5) นับ token ที่ใช้คิดด้วย เลยเผื่อไว้
+          max_completion_tokens: /^gpt-5|^o\d/.test(model) ? Math.max(maxTokens, 4000) : maxTokens,
+          ...(withTemp ? { temperature: opts.temperature ?? 1 } : {}),
+          messages: [
+            { role: "system", content: opts.system },
+            { role: "user", content: opts.prompt },
+          ],
+        }
+      );
+    try {
+      let d;
+      try {
+        d = await call(true);
+      } catch (e) {
+        // บางรุ่นตั้งอุณหภูมิไม่ได้ → ลองใหม่แบบไม่ส่งค่านั้น
+        if (/temperature/i.test(e instanceof Error ? e.message : "")) d = await call(false);
+        else throw e;
+      }
+      const text = String(d?.choices?.[0]?.message?.content || "").trim();
+      if (!text) throw new Error("ตอบว่าง");
+      openaiWorking = model;
+      return text;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      errors.push(`${model}: ${msg.slice(0, 160)}`);
+      if (openaiWorking === model) openaiWorking = null;
+      // ข้ามไปรุ่นอื่นเฉพาะตอนรุ่นนี้ใช้ไม่ได้ · คีย์ผิด/เงินหมด เปลี่ยนรุ่นก็ไม่ช่วย
+      if (!/model|does not exist|not found|deprecated|ตอบว่าง/i.test(msg)) break;
+    }
+  }
+  throw new Error(errors.join(" | "));
+}
+
+async function generateWith(provider: AiProvider, opts: AiOpts): Promise<string> {
   const maxTokens = opts.maxTokens ?? 600;
 
-  if (provider === "openai") {
-    const d = await postJson(
-      "https://api.openai.com/v1/chat/completions",
-      { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-      {
-        model: (opts.only === "openai" && process.env.OPENAI_CHAT_MODEL) || process.env.OPENAI_MODEL || "gpt-4o-mini",
-        max_tokens: maxTokens,
-        temperature: opts.temperature ?? 1,
-        messages: [
-          { role: "system", content: opts.system },
-          { role: "user", content: opts.prompt },
-        ],
-      }
-    );
-    return { text: String(d?.choices?.[0]?.message?.content || "").trim(), provider };
-  }
+  if (provider === "openai") return generateOpenAi(opts, maxTokens);
 
   if (provider === "anthropic") {
     const d = await postJson(
@@ -90,10 +159,10 @@ export async function generateAiText(opts: {
     const text = Array.isArray(d?.content)
       ? d.content.filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("")
       : "";
-    return { text: text.trim(), provider };
+    return text.trim();
   }
 
-  return generateGemini(opts.system, opts.prompt, maxTokens, opts.temperature ?? 1, opts.fast);
+  return (await generateGemini(opts.system, opts.prompt, maxTokens, opts.temperature ?? 1, opts.fast)).text;
 }
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -133,7 +202,8 @@ async function callGemini(
   maxTokens: number,
   temperature: number,
   thinkingOff: boolean,
-  thinkingLow = false
+  thinkingLow = false,
+  timeoutMs = 25_000
 ) {
   const d = await postJson(
     `${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`,
@@ -151,7 +221,8 @@ async function callGemini(
             ? { thinkingConfig: { thinkingLevel: "low" } }
             : {}),
       },
-    }
+    },
+    timeoutMs
   );
   const parts = d?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts)
@@ -177,8 +248,16 @@ async function generateGemini(system: string, prompt: string, maxTokens: number,
   const errors: string[] = [];
   const queue = [process.env.GEMINI_MODEL, geminiWorking, "gemini-flash-latest"].filter((m): m is string => !!m);
   let discovered = false;
+  // เวลารวมไม่เกิน ~40 วิ (เดิมลอง 5 รุ่น × 25 วิ พนักงานรอนานแล้วยังได้ข้อความสำเร็จรูป)
+  const deadline = Date.now() + 40_000;
+  let busy = 0;
 
-  while (tried.size < 8) {
+  while (tried.size < 6) {
+    const left = deadline - Date.now();
+    if (left < 5_000) {
+      errors.push("หมดเวลารอ");
+      break;
+    }
     let model = queue.shift();
     if (!model && !discovered) {
       discovered = true;
@@ -194,11 +273,11 @@ async function generateGemini(system: string, prompt: string, maxTokens: number,
     try {
       let text: string;
       try {
-        text = await callGemini(model, key, system, prompt, maxTokens, temperature, thinkingOff, thinkingLow);
+        text = await callGemini(model, key, system, prompt, maxTokens, temperature, thinkingOff, thinkingLow, Math.min(20_000, left));
       } catch (e) {
         // รุ่นไหนไม่ยอมให้ปิด/ลดโหมดคิด → ลองใหม่แบบไม่ส่งค่านั้น
         if ((thinkingOff || thinkingLow) && /thinking/i.test(e instanceof Error ? e.message : "")) {
-          text = await callGemini(model, key, system, prompt, maxTokens, temperature, false);
+          text = await callGemini(model, key, system, prompt, maxTokens, temperature, false, false, Math.min(20_000, deadline - Date.now()));
         } else throw e;
       }
       geminiWorking = model;
@@ -209,6 +288,8 @@ async function generateGemini(system: string, prompt: string, maxTokens: number,
       if (geminiWorking === model) geminiWorking = null;
       // คีย์ผิด/โควต้าหมด เปลี่ยนรุ่นก็ไม่ช่วย
       if (/API key|PERMISSION_DENIED|RESOURCE_EXHAUSTED|quota|billing/i.test(msg)) break;
+      // Google ไม่ว่างติดกัน 2 รุ่น = ทั้งระบบไม่ว่าง ไม่ต้องรอรุ่นอื่นต่อ
+      if (/high demand|overloaded|UNAVAILABLE|timeout|aborted/i.test(msg) && ++busy >= 2) break;
       // Google บอกชื่อรุ่นใหม่มาใน error → ลองรุ่นนั้นถัดไปเลย
       const hint = [...msg.matchAll(/use\s+(?:models\/)?(gemini-[\w.-]*\w)/gi)].map((x) => x[1]).filter((x) => x !== model);
       if (hint.length) queue.unshift(...hint);
