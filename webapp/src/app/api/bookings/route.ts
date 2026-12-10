@@ -924,8 +924,17 @@ function groomInfoCardFor(
       parts.includes("reminder") && parts.includes("checkin") && !b.arrivalTime
         ? await getBookingTimeUrl(b.id, "checkin")
         : "";
+    // ติ๊กทั้ง "สรุปการจอง" + "แจ้งเก็บเงิน" → การ์ดแจ้งยอดไล่รายการให้ครบอยู่แล้ว ส่งใบเดียวพอ ไม่ต้องมีสรุปการจองซ้ำ
+    // ร้านปิดได้ใน /admin/cards › สรุปยอด / แจ้งชำระ (ติ๊ก "รายการบริการในการ์ดแจ้งยอด" หรือ "รวมสรุปการจองไว้ในการ์ดแจ้งยอด" ออก)
+    const billShow = cfg.cards?.billSummary?.show || {};
+    const mergeSummaryIntoPayment =
+      parts.includes("summary") &&
+      parts.includes("payment") &&
+      billShow.payItems !== false &&
+      billShow.mergeSummary !== false;
     for (const part of parts) {
       if (part === "checkin" && reminderTimeUrl) continue;
+      if (part === "summary" && mergeSummaryIntoPayment) continue;
       if (part === "reminder") {
         messages.push(
           await buildBookingConfirmFlex({
@@ -1240,8 +1249,8 @@ function groomInfoCardFor(
               accountNumber: payment.accountNumber,
               accountName: payment.accountName,
               slipUrl: slipPayUrl(inv.id, cfg),
-              // ชุดเดียวกันมี "สรุปการจอง" แล้ว → การ์ดนี้บอกแค่ยอด ไม่ไล่รายการซ้ำอีกรอบ
-              hideItems: parts.includes("summary"),
+              // ชุดเดียวกันส่ง "สรุปการจอง" แยกด้วย (ร้านปิดการรวมไว้) → การ์ดนี้บอกแค่ยอด ไม่ไล่รายการซ้ำอีกรอบ
+              hideItems: parts.includes("summary") && !mergeSummaryIntoPayment,
             }, cfg.cards?.billSummary)
           );
         }

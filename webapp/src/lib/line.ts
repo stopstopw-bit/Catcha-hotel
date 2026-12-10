@@ -935,6 +935,9 @@ export function buildBillSummaryFlex(data: {
   const altAmount = data.mode === "remaining" ? remaining : data.total;
 
   const money = (n: number) => `${n.toLocaleString()} บาท`;
+  // การ์ดแจ้งยอด/มัดจำ ไล่รายการบริการด้วย (ร้านปิดได้ใน /admin/cards › สรุปยอด › "รายการบริการในการ์ดแจ้งยอด")
+  // สรุปการจองโชว์รายการเสมอ
+  const hideItems = data.hideItems || (data.mode !== "booking" && !show("payItems"));
 
   // แยกของแถมฟรี (ยอด 0) ออกมาโชว์เป็นกล่อง "ของแถมฟรี" ต่างหาก
   const freebieItems = data.items.filter((i) => i.amount === 0);
@@ -971,7 +974,7 @@ export function buildBillSummaryFlex(data: {
         ]
       : []),
   ];
-  if (!data.hideItems && paidItems.length > 0) body.push(
+  if (!hideItems && paidItems.length > 0) body.push(
     { type: "separator", margin: "lg" },
     {
       type: "box",
@@ -1021,7 +1024,7 @@ export function buildBillSummaryFlex(data: {
     },
   );
 
-  if (data.discount && data.discount > 0 && !data.hideItems) {
+  if (data.discount && data.discount > 0 && !hideItems) {
     body.push({
       type: "box",
       layout: "horizontal",
@@ -1077,7 +1080,7 @@ export function buildBillSummaryFlex(data: {
   });
 
   // 🎁 ของแถมฟรี — โชว์ให้ลูกค้าเห็นว่าแถมอะไรบ้าง
-  if (freebieItems.length && show("freebies") && !data.hideItems) {
+  if (freebieItems.length && show("freebies") && !hideItems) {
     body.push({
       type: "box",
       layout: "vertical",
