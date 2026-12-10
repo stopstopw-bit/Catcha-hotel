@@ -181,6 +181,8 @@ const CARDS: CardMeta[] = [
     ],
     fields: [
       { key: "schedule", label: "วัน-เวลานัด" },
+      { key: "payItems", label: "รายการบริการในการ์ดแจ้งยอด/มัดจำ (เหมือนสรุปการจอง)" },
+      { key: "mergeSummary", label: "ติ๊กทั้งสรุปการจอง + แจ้งเก็บเงิน = ส่งการ์ดแจ้งยอดใบเดียว" },
       { key: "freebies", label: "กล่องของแถมฟรี" },
       { key: "bank", label: "กล่องเลขบัญชี + ปุ่มคัดลอก" },
       { key: "closing", label: "ข้อความปิดท้าย" },
@@ -1092,15 +1094,19 @@ function Preview({
           </p>
           <p className="text-[10px] text-[#A2907E]">Soju · ตาล</p>
           {show("schedule") && <p className="text-[10px] font-bold">🛁 นัดอาบน้ำ: 24 ก.ค. 12:30 น.</p>}
-          <hr className="border-[#eee3d2]" />
-          <div className="flex justify-between"><span>Catcha Premium · แมวไทย M</span><span>900 บาท</span></div>
-          <div className="flex justify-between text-[#C08A2E]"><span>ส่วนลด</span><span>-45 บาท</span></div>
+          {show("payItems") && (
+            <>
+              <hr className="border-[#eee3d2]" />
+              <div className="flex justify-between"><span>Catcha Premium · แมวไทย M</span><span>900 บาท</span></div>
+              <div className="flex justify-between text-[#C08A2E]"><span>ส่วนลด</span><span>-45 บาท</span></div>
+            </>
+          )}
           <hr className="border-[#eee3d2]" />
           <div className="flex items-baseline justify-between">
             <span className="font-extrabold">ยอดสุทธิ</span>
             <span className="text-base font-extrabold" style={{ color: c("accentColor", "#C4956A") }}>855 บาท</span>
           </div>
-          {show("freebies") && (
+          {show("freebies") && show("payItems") && (
             <div className="rounded-lg bg-[#FBF7F0] px-2.5 py-1.5 text-[10px]"><b>🎁 ของแถมฟรี</b> · กล้องวงจรปิด (CCTV)</div>
           )}
           {show("bank") && (
