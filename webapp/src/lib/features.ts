@@ -39,7 +39,8 @@ export type FeatureKey =
   | "lineCards"
   | "articles"
   | "exportSheets"
-  | "bathBillCheck";
+  | "bathBillCheck"
+  | "bookingTimeline";
 
 export type FeatureDef = {
   key: FeatureKey;
@@ -303,6 +304,12 @@ export const FEATURES: FeatureDef[] = [
     hint: "มีอาบระหว่างพักแต่บิลค่าห้องยังไม่มีค่าอาบ → ป้ายเตือนบนการ์ดนัด + ถามก่อนรับเงิน/ปิดบิล",
     group: "ขายและการเงิน",
     requires: "grooming",
+  },
+  {
+    key: "bookingTimeline",
+    label: "ไทม์ไลน์สถานะบนการ์ดนัด",
+    hint: "แถบบอกว่านัดอยู่ขั้นไหน: จองแล้ว › ยืนยัน › รับน้อง › พร้อมกลับ › ชำระเงิน (รอชำระ/มัดจำ/จ่ายแล้ว) › ปิดงาน",
+    group: "หลังร้าน",
   },
 ];
 
