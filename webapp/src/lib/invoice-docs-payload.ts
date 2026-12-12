@@ -1,14 +1,15 @@
 import { getInvoice } from "./invoices-store";
 import { getCustomer } from "./customers-store";
 import { getSiteConfig } from "./config-store";
-import { getBuyerProfile, getInvoiceDoc, lastBuyerForCustomer } from "./invoice-docs-store";
+import { getBuyerProfile, getDocDates, getInvoiceDoc, lastBuyerForCustomer } from "./invoice-docs-store";
 
 /** ข้อมูลครบสำหรับแสดงเอกสาร: บิล + ผู้ขาย + ผู้ซื้อ + เลขที่ (ใช้ทั้งหลังบ้านและลิงก์ลูกค้า) */
 export async function buildDocPayload(invoiceId: string, opts: { forCustomer?: boolean } = {}) {
   const invoice = invoiceId ? await getInvoice(invoiceId) : undefined;
   if (!invoice || invoice.deletedAt) return undefined;
-  const [doc, customer, config] = await Promise.all([
+  const [doc, dates, customer, config] = await Promise.all([
     getInvoiceDoc(invoiceId),
+    getDocDates(invoiceId),
     invoice.customerId ? getCustomer(invoice.customerId) : Promise.resolve(undefined),
     getSiteConfig(),
   ]);
@@ -16,7 +17,8 @@ export async function buildDocPayload(invoiceId: string, opts: { forCustomer?: b
   const profile = doc?.buyer ? undefined : await getBuyerProfile(invoice.customerId);
   const suggestedBuyer =
     doc?.buyer || profile || opts.forCustomer ? undefined : await lastBuyerForCustomer(invoice.customerId);
-  const effectiveDoc = doc ? { ...doc, buyer: doc.buyer || profile } : { invoiceId, buyer: profile };
+  // dates = วันที่ / ครบกำหนด ที่ร้านแก้เองบนเอกสาร (ว่าง = คิดอัตโนมัติ)
+  const effectiveDoc = doc ? { ...doc, buyer: doc.buyer || profile, dates } : { invoiceId, buyer: profile, dates };
   const b = config.business;
   return {
     // ลิงก์ลูกค้า: ส่งเฉพาะช่องที่โชว์บนเอกสาร ไม่ส่ง LINE id / ข้อมูลภายในอื่น ๆ
@@ -55,6 +57,10 @@ export async function buildDocPayload(invoiceId: string, opts: { forCustomer?: b
       vatRegistered: !!b.vatRegistered,
       vatRate: b.vatRate ?? 7,
       logo: b.docLogo || "",
+      /** ใบแจ้งหนี้ครบกำหนดกี่วันหลังวันที่เอกสาร (ตั้งค่า › ร้าน) */
+      invoiceDueDays: b.invoiceDueDays ?? 7,
+      /** ใบเสนอราคายืนราคากี่วัน (ตั้งค่า › ร้าน) */
+      quoteValidDays: b.quoteValidDays ?? 30,
     },
     payment: config.payment,
     /** ลูกค้าผูก LINE แล้วหรือยัง — ไว้เปิด/ปิดปุ่มส่งทาง LINE */

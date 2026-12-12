@@ -9,6 +9,8 @@ import { buildDocPayload } from "@/lib/invoice-docs-payload";
 import {
   getBuyerProfile,
   getInvoiceDoc,
+  listDocDates,
+  saveDocDates,
   saveBuyerProfile,
   issueDocNumber,
   listIssuedDocs,
@@ -28,14 +30,17 @@ const KINDS: DocKind[] = ["quote", "invoice", "receipt"];
  */
 export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get("list")) {
-    const [docs, invoices] = await Promise.all([listIssuedDocs(), listInvoices()]);
+    const [docs, invoices, dates] = await Promise.all([listIssuedDocs(), listInvoices(), listDocDates()]);
     const byId = new Map(invoices.map((i) => [i.id, i]));
     const rows = docs.flatMap((d) => {
       const inv = byId.get(d.invoiceId);
       if (!inv || inv.deletedAt) return [];
       return KINDS.flatMap((kind) => {
         const no = kind === "quote" ? d.quoteNo : kind === "invoice" ? d.invoiceNo : d.receiptNo;
-        const at = kind === "quote" ? d.quoteAt : kind === "invoice" ? d.invoiceAt : d.receiptAt;
+        // วันที่ที่ร้านแก้เองบนเอกสารมาก่อน
+        const dd = dates.get(d.invoiceId) || {};
+        const edited = kind === "quote" ? dd.quoteDate : kind === "invoice" ? dd.invoiceDate : dd.receiptDate;
+        const at = edited ? `${edited}T12:00:00+07:00` : kind === "quote" ? d.quoteAt : kind === "invoice" ? d.invoiceAt : d.receiptAt;
         if (!no) return [];
         return [
           {
@@ -141,6 +146,13 @@ export async function POST(req: NextRequest) {
   const invoice = invoiceId ? await getInvoice(invoiceId) : undefined;
   if (!invoice || invoice.deletedAt) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  // POST { invoiceId, dates } — แก้วันที่ / ครบกำหนด / ยืนราคาถึง บนเอกสาร (ว่าง = คิดอัตโนมัติ)
+  if (body.dates && typeof body.dates === "object") {
+    const res = await saveDocDates(invoiceId, body.dates);
+    if (!res.ok) return NextResponse.json({ error: res.error }, { status: 500 });
+    return NextResponse.json({ ok: true, dates: res.dates });
   }
 
   const kindArg = body.issue || body.send || body.link;

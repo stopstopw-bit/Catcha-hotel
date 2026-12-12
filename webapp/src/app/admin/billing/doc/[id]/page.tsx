@@ -10,8 +10,11 @@ import { BuyerSheet } from "@/components/BuyerSheet";
 import {
   DocPdfButton,
   InvoiceDocument,
+  docDatesOf,
   docNumberOf,
+  dmy,
   money,
+  type DocDates,
   type Data,
   type Kind,
 } from "@/components/InvoiceDocument";
@@ -31,6 +34,7 @@ export default function InvoiceDocPage({ params }: { params: Promise<{ id: strin
   const [kind, setKind] = useState<Kind>((search.get("type") as Kind) || "receipt");
   const [withCopy, setWithCopy] = useState(true);
   const [editBuyer, setEditBuyer] = useState(false);
+  const [editDates, setEditDates] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = () =>
@@ -88,6 +92,26 @@ export default function InvoiceDocPage({ params }: { params: Promise<{ id: strin
     setData((cur) => (cur ? { ...cur, doc: d.doc || cur.doc, fromProfile: false } : cur));
     setEditBuyer(false);
     toast(payload.remember ? "บันทึกแล้ว และจำไว้ใช้กับบิลถัดไป" : "บันทึกข้อมูลผู้ซื้อแล้ว", "success");
+  };
+
+  /** แก้วันที่ / ครบกำหนด บนเอกสาร — ช่องว่าง = กลับไปคิดอัตโนมัติ */
+  const saveDates = async (next: DocDates) => {
+    if (!inv) return;
+    setBusy(true);
+    const res = await fetch("/api/invoice-docs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invoiceId: inv.id, dates: next }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      toast("บันทึกวันที่ไม่สำเร็จ", "error");
+      return;
+    }
+    setData((cur) => (cur ? { ...cur, doc: { ...cur.doc, dates: d.dates || next } } : cur));
+    setEditDates(false);
+    toast("บันทึกวันที่บนเอกสารแล้ว", "success");
   };
 
   const print = async () => {
@@ -222,6 +246,42 @@ export default function InvoiceDocPage({ params }: { params: Promise<{ id: strin
           </span>
           <Icon name="chevron" size={16} className="text-brown-faint" />
         </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setEditDates(true)}
+            className="flex min-h-[48px] items-center gap-2 rounded-catcha-sm border border-catcha-line bg-card px-3 text-left shadow-catcha-sm"
+          >
+            <Icon name="calendar" size={17} className="shrink-0 text-catcha-chocolate" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] font-extrabold text-catcha-chocolate">แก้วันที่</span>
+              <span className="block truncate text-[10px] text-brown-soft">
+                {(() => {
+                  const dd = docDatesOf(data, kind);
+                  return dd.until
+                    ? `${dmy(dd.date)} · ${kind === "quote" ? "ถึง" : "ครบ"} ${dmy(dd.until)}`
+                    : dmy(dd.date);
+                })()}
+              </span>
+            </span>
+          </button>
+          {inv.status === "paid" ? (
+            <span className="flex min-h-[48px] items-center rounded-catcha-sm bg-paper px-3 text-[10px] leading-snug text-brown-soft">
+              บิลรับเงินแล้ว แก้รายการ/ราคาไม่ได้
+            </span>
+          ) : (
+            <Link
+              href={`/admin/billing?edit=${encodeURIComponent(inv.id)}`}
+              className="flex min-h-[48px] items-center gap-2 rounded-catcha-sm border border-catcha-line bg-card px-3 shadow-catcha-sm"
+            >
+              <Icon name="edit" size={17} className="shrink-0 text-catcha-chocolate" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] font-extrabold text-catcha-chocolate">แก้รายการ / ราคา</span>
+                <span className="block truncate text-[10px] text-brown-soft">เปิดแก้บิลนี้</span>
+              </span>
+            </Link>
+          )}
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-brown-soft">
           <span>
             เลขที่: <b className="text-brown">{docNo || "ออกให้อัตโนมัติเมื่อส่ง / บันทึก / พิมพ์"}</b>
@@ -270,6 +330,16 @@ export default function InvoiceDocPage({ params }: { params: Promise<{ id: strin
 
       <InvoiceDocument data={data} kind={kind} copies={copies} />
 
+      {editDates && (
+        <DocDatesSheet
+          kind={kind}
+          data={data}
+          busy={busy}
+          onClose={() => setEditDates(false)}
+          onSave={saveDates}
+        />
+      )}
+
       {editBuyer && (
         <BuyerSheet
           initial={doc.buyer || data.suggestedBuyer}
@@ -280,6 +350,117 @@ export default function InvoiceDocPage({ params }: { params: Promise<{ id: strin
           onUseCustomer={doc.buyer ? (remember) => saveBuyer({ useCustomer: true, note: doc.note || "", remember }) : undefined}
         />
       )}
+    </div>
+  );
+}
+
+/** ISO → "YYYY-MM-DD" ตามเวลาไทย (ค่าใน <input type="date">) */
+const ymd = (iso?: string) => {
+  if (!iso) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+};
+
+/** แผ่นแก้วันที่บนเอกสาร: วันที่ + ครบกำหนด (ใบแจ้งหนี้) / ยืนราคาถึง (ใบเสนอราคา) */
+function DocDatesSheet({
+  kind,
+  data,
+  busy,
+  onClose,
+  onSave,
+}: {
+  kind: Kind;
+  data: Data;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (d: DocDates) => void;
+}) {
+  const cur = data.doc.dates || {};
+  const shown = docDatesOf(data, kind);
+  const dateKey = kind === "quote" ? "quoteDate" : kind === "invoice" ? "invoiceDate" : "receiptDate";
+  const untilKey = kind === "quote" ? "quoteUntil" : kind === "invoice" ? "invoiceDue" : undefined;
+  const [date, setDate] = useState(ymd(shown.date));
+  const [until, setUntil] = useState(ymd(shown.until));
+  const days = kind === "quote" ? (data.seller.quoteValidDays ?? 30) : (data.seller.invoiceDueDays ?? 7);
+  const field = "mt-1 min-h-[44px] w-full rounded-xl border border-catcha-line bg-paper px-3 py-2 text-sm";
+  const save = () => {
+    const next: DocDates = { ...cur };
+    // ตรงกับค่าอัตโนมัติ = ไม่ต้องเก็บ (ปล่อยให้คิดเอง)
+    next[dateKey] = date && date !== ymd(shown.autoDate) ? date : undefined;
+    if (untilKey) {
+      const autoUntil = date
+        ? new Date(new Date(`${date}T00:00:00+07:00`).getTime() + days * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" })
+        : "";
+      next[untilKey] = until && until !== autoUntil ? until : undefined;
+    }
+    onSave(next);
+  };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center sm:p-4 print:hidden" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-catcha bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-catcha sm:rounded-catcha"
+      >
+        <div className="mb-3 flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brown-soft">Dates</p>
+            <p className="text-base font-extrabold text-catcha-chocolate">แก้วันที่บนเอกสาร</p>
+          </div>
+          <button type="button" aria-label="ปิด" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full bg-paper text-brown">
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+        <div className="space-y-2.5">
+          <label className="block text-xs font-bold text-brown-soft">
+            วันที่
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                const v = e.target.value;
+                // ยังไม่เคยตั้งครบกำหนดเอง → เลื่อนตามวันที่ให้อัตโนมัติ
+                if (untilKey && !cur[untilKey] && v) {
+                  setUntil(
+                    new Date(new Date(`${v}T00:00:00+07:00`).getTime() + days * 86400000).toLocaleDateString("en-CA", {
+                      timeZone: "Asia/Bangkok",
+                    })
+                  );
+                }
+                setDate(v);
+              }}
+              className={field}
+            />
+          </label>
+          {untilKey && (
+            <label className="block text-xs font-bold text-brown-soft">
+              {kind === "quote" ? "ยืนราคาถึง" : "ครบกำหนด"}
+              <input type="date" value={until} min={date || undefined} onChange={(e) => setUntil(e.target.value)} className={field} />
+              <span className="mt-1 block text-[10px] font-normal text-brown-faint">
+                ค่าเริ่มต้น {days} วันหลังวันที่เอกสาร — เปลี่ยนจำนวนวันได้ที่ ตั้งค่า › ร้าน
+              </span>
+            </label>
+          )}
+          <p className="text-[10px] text-brown-faint">แก้เฉพาะเอกสารใบนี้ · เลขที่เอกสารคงเดิม</p>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSave({ ...cur, [dateKey]: undefined, ...(untilKey ? { [untilKey]: undefined } : {}) })}
+            className="min-h-[48px] rounded-full bg-paper text-sm font-bold text-brown disabled:opacity-50"
+          >
+            ใช้วันที่อัตโนมัติ
+          </button>
+          <button
+            type="button"
+            disabled={busy || !date}
+            onClick={save}
+            className="min-h-[48px] rounded-full bg-catcha-chocolate text-sm font-extrabold text-card disabled:opacity-50"
+          >
+            บันทึก
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
