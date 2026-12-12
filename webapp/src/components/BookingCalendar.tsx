@@ -1289,6 +1289,18 @@ export function BookingCalendar() {
     await run();
   };
 
+  /** ปิดงาน · จบเคส — บิลยังไม่จ่ายครบ (หรือยังไม่ออกบิล) ถามก่อน กันปิดเคสทั้งที่ยังไม่ได้เงิน */
+  const closeCase = (group: CalendarDay[], cardId: string) => {
+    const inv = cardInvoices[cardId];
+    const names = group.map((x) => x.catName).join(", ");
+    if (inv === null && !confirm(`${names} ยังไม่ได้ออกบิล\n\nปิดงานจบเคสเลยไหม?`)) return;
+    if (inv && inv.status !== "paid") {
+      const due = Math.max(0, inv.total - (inv.depositReceivedAt ? inv.deposit || 0 : 0));
+      if (!confirm(`บิลของ ${names} ยังค้างชำระ ${due.toLocaleString()}฿\n\nปิดงานจบเคสเลยไหม? (รับเงินทีหลังได้ที่หน้าคิดบิล)`)) return;
+    }
+    setStageFor(group, "set_done");
+  };
+
   /** เพิ่มแมวอีกตัวเข้านัดเดียวกัน (บ้านเดียวกัน วัน/เวลา/ห้องเดียวกัน) โดยไม่ต้องไปกรอกจองใหม่ทั้งฟอร์ม
    *  เปิดแผ่นให้ติ๊กเลือกน้องจากรายชื่อลูกค้า (พิมพ์ชื่อใหม่ก็ได้) */
   const addCatToGroup = (group: CalendarDay[]) => setAddingTo(group);
@@ -2616,7 +2628,7 @@ export function BookingCalendar() {
                       ? null
                       : { label: "พร้อมกลับบ้าน", icon: "send", run: () => setStageFor(withBath, "set_ready") }
                     : stage === "ready"
-                      ? { label: "ปิดงาน", icon: "check", run: () => setStageFor(withBath, "set_done") }
+                      ? { label: "ปิดงาน · จบเคส", icon: "check", run: () => closeCase(withBath, b.id) }
                       : null;
 
               // ปุ่มรองทั้งหมดรวมไว้ในเมนู ⋯ (ชื่อซ้ำกันไม่ได้ เพราะเมนูใช้ชื่อเป็น key)
@@ -2655,6 +2667,10 @@ export function BookingCalendar() {
                 },
                 ...(!inStayBath && tooEarly && allConfirmed && stage !== "ready" && stage !== "done" && stage !== "no_show"
                   ? [{ label: uniq("พร้อมกลับบ้าน (ก่อนกำหนด)"), icon: "send", onClick: () => setStageFor(withBath, "set_ready") }]
+                  : []),
+                // ปิดงานจบเคสได้ทุกเมื่อ (ไม่ต้องกดพร้อมกลับบ้านก่อน) — ยังไม่รับเงินจะถามก่อน
+                ...(!inStayBath && stage !== "done" && stage !== "no_show" && stage !== "ready"
+                  ? [{ label: uniq("ปิดงาน · จบเคส"), icon: "check", onClick: () => closeCase(withBath, b.id) }]
                   : []),
                 ...(stage !== "done" && stage !== "no_show"
                   ? [{ label: uniq("ไม่มาตามนัด"), icon: "x", onClick: () => setStageFor(group, "set_no_show") }]
@@ -2791,6 +2807,7 @@ export function BookingCalendar() {
                       allConfirmed,
                       started: bookingStarted(statusOf(b), today),
                       invoice: b.id in cardInvoices ? cardInvoices[b.id] : undefined,
+                      stay: b.service === "room" && !isDayCareStay({ ...b, service: "room" }),
                     })}
                   />
                 )}

@@ -2426,6 +2426,7 @@ function FeaturesTab({
   const [timeline, setTimeline] = useState<BookingTimelineConfig>(() => ({
     labels: { ...config.bookingTimeline?.labels },
     hidden: [...(config.bookingTimeline?.hidden || [])],
+    stayPayFirst: config.bookingTimeline?.stayPayFirst !== false,
   }));
   const setTimelineLabel = (k: TimelineLabelKey, v: string) =>
     setTimeline((t) => ({ ...t, labels: { ...t.labels, [k]: v } }));
@@ -2450,6 +2451,7 @@ function FeaturesTab({
                 .filter(([, v]) => v)
             ),
             hidden: timeline.hidden || [],
+            stayPayFirst: timeline.stayPayFirst !== false,
           },
           intakeRules: { ...config.intakeRules, ...rules, groomCards },
           referral: {
@@ -2504,6 +2506,14 @@ function FeaturesTab({
                   )}
                   {f.key === "bookingTimeline" && !locked && form.bookingTimeline && (
                     <div className="space-y-2 pb-2">
+                      <Toggle
+                        label="นัดเข้าพัก: ชำระครบก่อนรับน้องเข้าพัก"
+                        checked={timeline.stayPayFirst !== false}
+                        onChange={(v) => setTimeline((t) => ({ ...t, stayPayFirst: v }))}
+                      />
+                      <p className="-mt-1 text-[10px] text-brown-faint">
+                        เปิด = เข้าพักเรียง ยืนยัน › ชำระเงิน › รับน้อง (ถึงวันเข้าพักแล้วยังไม่จ่ายครบจะขึ้นสีเหลือง) · อาบน้ำและ Day Care เรียงแบบเดิม จ่ายตอนรับกลับ
+                      </p>
                       <p className="text-[11px] font-bold text-brown-soft">
                         ชื่อแต่ละขั้น (เว้นว่าง = ใช้ชื่อเดิม) · ปิดสวิตช์ = ซ่อนขั้นนั้น
                       </p>
