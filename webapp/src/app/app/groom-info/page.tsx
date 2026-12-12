@@ -237,8 +237,22 @@ function GroomInfoContent() {
   const submit = () => {
     if (forms.length === 0) return;
     setAttempted(true);
-    if (forms.some((f) => missingKeys(f).length > 0)) {
-      setSaveError(L("กรุณาตอบให้ครบทุกข้อที่มีเครื่องหมาย * ก่อนส่งข้อมูลนะคะ 🙏", "Please answer every question marked * before sending 🙏"));
+    const firstIdx = forms.findIndex((f) => missingKeys(f).length > 0);
+    if (firstIdx >= 0) {
+      // บอกให้ชัดว่าข้อไหนของน้องตัวไหนยังขาด แล้วเลื่อนไปที่ข้อนั้นเลย (มีหลายตัว ลูกค้ามักไม่เห็นข้อที่ขาด)
+      const f = forms[firstIdx];
+      const key = missingKeys(f)[0];
+      const fd = fieldsFor(f).find((x) => x.key === key);
+      const what = fd ? `${forms.length > 1 ? `${f.catName}: ` : ""}${fd.label}` : "";
+      setSaveError(
+        L(
+          `กรุณาตอบให้ครบทุกข้อที่มีเครื่องหมาย * ก่อนส่งข้อมูลนะคะ 🙏${what ? ` (ยังขาด: ${what})` : ""}`,
+          `Please answer every question marked * before sending 🙏${what ? ` (missing: ${what})` : ""}`
+        )
+      );
+      requestAnimationFrame(() =>
+        document.getElementById(`q-${firstIdx}-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
+      );
       return;
     }
     setSaveError("");
@@ -460,7 +474,7 @@ function GroomInfoContent() {
                   const isMissing = attempted && missing.includes(fd.key);
                   const value = f.answers[fd.key];
                   return (
-                    <div key={fd.key}>
+                    <div key={fd.key} id={`q-${idx}-${fd.key}`}>
                       {fd.key === bathFieldsFor(f.knownAllergy)[0]?.key && (
                         <div className="mt-5 border-t border-catcha-line pt-4">
                           <p className="flex items-center gap-1.5 text-sm font-extrabold text-catcha-chocolate">
