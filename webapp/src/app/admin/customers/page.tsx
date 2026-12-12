@@ -53,6 +53,7 @@ import {
 import { Avatar, EmptyState, MoreMenu, SearchField, Segmented, SectionLabel } from "@/components/ui";
 import { NumInput } from "@/components/NumInput";
 import { roomSummary } from "@/lib/room-segments";
+import { creditBonusFor, creditTiers, type CreditTierOffer } from "@/lib/credit-bonus";
 
 type Summary = {
   customer: CustomerRecord;
@@ -399,12 +400,6 @@ function CustomerAppointmentsSection({
   );
 }
 
-const MEMBER_PROMOS = [
-  { label: "10,000 → 12,000", paid: 10000, bonus: 2000 },
-  { label: "5,000 → 5,500", paid: 5000, bonus: 500 },
-  { label: "3,000 → 3,200", paid: 3000, bonus: 200 },
-] as const;
-
 function MemberTopupSection({
   customerId,
   memberCredit,
@@ -428,14 +423,36 @@ function MemberTopupSection({
   /** ค่าเริ่มต้น = ไม่แจ้ง — ยกยอดเก่าเข้าระบบทีละหลายคนไม่ควรไปกวนลูกค้า */
   const [notify, setNotify] = useState(false);
   const [topupPreview, setTopupPreview] = useState<Record<string, unknown>[] | null>(null);
+  // โปรเครดิต = คอร์สแบบเครดิตที่ร้านตั้งเองในขายคอร์ส (ไม่ฝังตัวเลขในโค้ด)
+  const [creditOffers, setCreditOffers] = useState<CreditTierOffer[]>([]);
+  useEffect(() => {
+    fetch("/api/package-shop")
+      .then((r) => r.json())
+      .then((d) => setCreditOffers(creditTiers((d.offers || []) as CreditTierOffer[], true)))
+      .catch(() => {});
+  }, []);
+  /** ร้านพิมพ์ยอดแถมเอง → ไม่คิดแถมตามโปรทับ */
+  const [bonusTouched, setBonusTouched] = useState(false);
 
   const paidNum = Math.max(0, Number(paid) || 0);
+  const autoBonus = creditBonusFor(paidNum, creditOffers);
   const bonusNum = isCancelCredit ? 0 : Math.max(0, Number(bonus) || 0);
   const total = paidNum + bonusNum;
+
+  /** พิมพ์ยอดจ่ายเท่าไหร่ก็ได้ → แถมตามขั้นโปรที่ถึง (เช่น จ่าย 13,000 ถึงขั้น 10,000 แถม 1,000) */
+  const changePaid = (v: string) => {
+    setPaid(v);
+    if (!bonusTouched) {
+      const b = creditBonusFor(Math.max(0, Number(v) || 0), creditOffers).bonus;
+      setBonus(b > 0 ? String(b) : "");
+    }
+  };
 
   const applyPromo = (p: number, b: number) => {
     setPaid(String(p));
     setBonus(String(b));
+    // โปรลับแถมไม่เท่าขั้นปกติ — ล็อกยอดแถมที่เลือกไว้
+    setBonusTouched(b !== creditBonusFor(p, creditOffers).bonus);
     setMsg("");
   };
 
@@ -469,6 +486,7 @@ function MemberTopupSection({
     if (res.ok) {
       setPaid("");
       setBonus("");
+      setBonusTouched(false);
       setNote("");
       setIsLegacy(false);
       setIsCancelCredit(false);
@@ -533,13 +551,15 @@ function MemberTopupSection({
       }
     >
 
-      <SectionLabel>Quick promo · โปรด่วน</SectionLabel>
+      {creditOffers.length > 0 && <SectionLabel>Quick promo · โปรด่วน</SectionLabel>}
       <div className="mb-3 flex flex-wrap gap-2">
-        {MEMBER_PROMOS.map((p) => {
+        {creditOffers.map((o) => {
+          const p = { paid: o.price, bonus: Math.max(0, o.creditBonus || 0) };
+          const label = `${p.paid.toLocaleString()} → ${(p.paid + p.bonus).toLocaleString()}${o.active ? "" : " (โปรลับ)"}`;
           const on = paidNum === p.paid && bonusNum === p.bonus;
           return (
             <button
-              key={p.label}
+              key={o.id || label}
               type="button"
               onClick={() => applyPromo(p.paid, p.bonus)}
               className={`min-h-[40px] rounded-full border px-3.5 py-2 text-xs font-bold transition ${
@@ -548,7 +568,7 @@ function MemberTopupSection({
                   : "border-catcha-line bg-card text-catcha-chocolate"
               }`}
             >
-              {p.label}
+              {label}
             </button>
           );
         })}
@@ -561,8 +581,8 @@ function MemberTopupSection({
             type="number"
             min={0}
             value={paid}
-            onChange={(e) => setPaid(e.target.value)}
-            placeholder="10000"
+            onChange={(e) => changePaid(e.target.value)}
+            placeholder="13000"
             className={`mt-1 font-bold text-catcha-chocolate ${inputCls}`}
           />
         </label>
@@ -572,8 +592,11 @@ function MemberTopupSection({
             type="number"
             min={0}
             value={bonus}
-            onChange={(e) => setBonus(e.target.value)}
-            placeholder={isCancelCredit ? "—" : "2000"}
+            onChange={(e) => {
+              setBonus(e.target.value);
+              setBonusTouched(true);
+            }}
+            placeholder={isCancelCredit ? "—" : "0"}
             disabled={isCancelCredit}
             className={`mt-1 font-bold text-latte-deep ${inputCls}`}
           />
@@ -585,8 +608,21 @@ function MemberTopupSection({
           ลูกค้าได้เครดิตรวม <span className="text-base">{total.toLocaleString()}</span> บาท
           {bonusNum > 0 && (
             <span className="block text-[10px] font-normal text-brown-soft">
-              (จ่าย {paidNum.toLocaleString()} + แถม {bonusNum.toLocaleString()})
+              (จ่าย {paidNum.toLocaleString()} + แถม {bonusNum.toLocaleString()}
+              {!bonusTouched && autoBonus.tier ? ` ตามโปร ${autoBonus.tier.name}` : ""})
             </span>
+          )}
+          {!isCancelCredit && bonusTouched && autoBonus.bonus !== bonusNum && (
+            <button
+              type="button"
+              onClick={() => {
+                setBonusTouched(false);
+                setBonus(autoBonus.bonus > 0 ? String(autoBonus.bonus) : "");
+              }}
+              className="mt-1 block w-full text-[10px] font-bold text-latte-deep underline"
+            >
+              ใช้แถมตามโปร ({autoBonus.bonus.toLocaleString()} บาท)
+            </button>
           )}
         </p>
       )}
