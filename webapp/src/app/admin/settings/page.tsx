@@ -2426,6 +2426,7 @@ function FeaturesTab({
   const [timeline, setTimeline] = useState<BookingTimelineConfig>(() => ({
     labels: { ...config.bookingTimeline?.labels },
     hidden: [...(config.bookingTimeline?.hidden || [])],
+    unpaidAlert: config.bookingTimeline?.unpaidAlert !== false,
   }));
   const setTimelineLabel = (k: TimelineLabelKey, v: string) =>
     setTimeline((t) => ({ ...t, labels: { ...t.labels, [k]: v } }));
@@ -2450,6 +2451,7 @@ function FeaturesTab({
                 .filter(([, v]) => v)
             ),
             hidden: timeline.hidden || [],
+            unpaidAlert: timeline.unpaidAlert !== false,
           },
           intakeRules: { ...config.intakeRules, ...rules, groomCards },
           referral: {
@@ -2504,6 +2506,14 @@ function FeaturesTab({
                   )}
                   {f.key === "bookingTimeline" && !locked && form.bookingTimeline && (
                     <div className="space-y-2 pb-2">
+                      <Toggle
+                        label='เตือน "ยังไม่ได้เก็บเงิน" บนการ์ด'
+                        checked={timeline.unpaidAlert !== false}
+                        onChange={(v) => setTimeline((t) => ({ ...t, unpaidAlert: v }))}
+                      />
+                      <p className="-mt-1 text-[10px] text-brown-faint">
+                        น้องมาถึงแล้วแต่ยังไม่ออกบิลหรือยังจ่ายไม่ครบ → ป้ายเหลืองบนการ์ด แตะไปหน้าคิดบิล · เคสที่จ่ายครบก่อนน้องมาถึง ขั้นชำระเงินจะสลับขึ้นไปก่อน &quot;รับน้อง&quot; ให้เอง
+                      </p>
                       <p className="text-[11px] font-bold text-brown-soft">
                         ชื่อแต่ละขั้น (เว้นว่าง = ใช้ชื่อเดิม) · ปิดสวิตช์ = ซ่อนขั้นนั้น
                       </p>
