@@ -42,6 +42,15 @@ export type Doc = {
   receiptNo?: string;
   receiptAt?: string;
   note?: string;
+  /** วันที่ที่ร้านแก้เองบนเอกสาร (YYYY-MM-DD) — ว่าง = คิดอัตโนมัติ */
+  dates?: DocDates;
+};
+export type DocDates = {
+  quoteDate?: string;
+  quoteUntil?: string;
+  invoiceDate?: string;
+  invoiceDue?: string;
+  receiptDate?: string;
 };
 export type Data = {
   invoice: Invoice;
@@ -59,6 +68,10 @@ export type Data = {
     vatRate: number;
     /** โลโก้บนเอกสาร (ตั้งค่า › ร้าน) ไม่ตั้ง = โลโก้ร้าน */
     logo?: string;
+    /** ใบแจ้งหนี้ครบกำหนดกี่วัน (ไม่ตั้ง = 7) */
+    invoiceDueDays?: number;
+    /** ใบเสนอราคายืนราคากี่วัน (ไม่ตั้ง = 30) */
+    quoteValidDays?: number;
   };
   payment: { bankName: string; accountNumber: string; accountName: string };
   /** ลูกค้าผูก LINE แล้ว (เฉพาะหลังบ้าน) */
@@ -81,6 +94,24 @@ export function docTitle(kind: Kind, vat: boolean) {
   return vat
     ? { th: "ใบเสร็จรับเงิน / ใบกำกับภาษี", en: "Receipt / Tax Invoice" }
     : { th: "ใบเสร็จรับเงิน", en: "Receipt" };
+}
+
+/**
+ * วันที่บนเอกสาร: ใช้ที่ร้านแก้ไว้ก่อน ไม่งั้นคิดอัตโนมัติ
+ * date = วันที่เอกสาร · until = ครบกำหนด (ใบแจ้งหนี้) / ยืนราคาถึง (ใบเสนอราคา) · ใบเสร็จไม่มี until
+ */
+export function docDatesOf(data: Data, kind: Kind): { date: string; until?: string; autoDate: string; autoUntil?: string } {
+  const inv = data.invoice;
+  const doc = data.doc;
+  const d = doc.dates || {};
+  const issued = kind === "receipt" ? inv.paidAt || doc.receiptAt : kind === "quote" ? doc.quoteAt : doc.invoiceAt;
+  const autoDate = issued || new Date().toISOString();
+  const date = (kind === "receipt" ? d.receiptDate : kind === "quote" ? d.quoteDate : d.invoiceDate) || autoDate;
+  if (kind === "receipt") return { date, autoDate };
+  const days = kind === "quote" ? (data.seller.quoteValidDays ?? 30) : (data.seller.invoiceDueDays ?? 7);
+  const autoUntil = addDays(date.length <= 10 ? `${date}T00:00:00+07:00` : date, days);
+  const until = (kind === "quote" ? d.quoteUntil : d.invoiceDue) || autoUntil;
+  return { date, until, autoDate, autoUntil };
 }
 
 export function docNumberOf(doc: Doc | undefined, kind: Kind) {
@@ -116,7 +147,7 @@ export function InvoiceDocument({
   const doc = data.doc;
   const vat = !!seller.vatRegistered;
   const docNo = docNumberOf(doc, kind);
-  const docDate = kind === "receipt" ? inv.paidAt || doc.receiptAt : kind === "quote" ? doc.quoteAt : doc.invoiceAt;
+  const dates = docDatesOf(data, kind);
   const title = docTitle(kind, vat);
   // ราคาในร้านรวม VAT แล้ว — แยกฐานภาษีกับภาษีออกจากยอดสุทธิ
   const vatAmount = vat ? Math.round(((inv.total * seller.vatRate) / (100 + seller.vatRate)) * 100) / 100 : 0;
@@ -171,17 +202,17 @@ export function InvoiceDocument({
                     <dt className="text-latte-deep">เลขที่</dt>
                     <dd>{docNo || "—"}</dd>
                     <dt className="text-latte-deep">วันที่</dt>
-                    <dd>{dmy(docDate || new Date().toISOString())}</dd>
+                    <dd>{dmy(dates.date)}</dd>
                     {kind === "quote" && (
                       <>
                         <dt className="text-latte-deep">ยืนราคาถึง</dt>
-                        <dd>{dmy(addDays(docDate || new Date().toISOString(), 30))}</dd>
+                        <dd>{dmy(dates.until)}</dd>
                       </>
                     )}
                     {kind === "invoice" && (
                       <>
                         <dt className="text-latte-deep">ครบกำหนด</dt>
-                        <dd>{dmy(addDays(docDate || new Date().toISOString(), 7))}</dd>
+                        <dd>{dmy(dates.until)}</dd>
                       </>
                     )}
                     <dt className="text-latte-deep">อ้างอิง</dt>

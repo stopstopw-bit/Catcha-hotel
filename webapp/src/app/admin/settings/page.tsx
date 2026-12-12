@@ -439,6 +439,21 @@ function ShopTab({
               onChange={(v) => setForm({ ...form, vatRate: Math.min(30, Math.max(0, Number(v) || 0)) })}
             />
           )}
+          <div className="grid grid-cols-2 gap-2">
+            <Field
+              label="ใบแจ้งหนี้ครบกำหนด (วัน)"
+              type="number"
+              value={String(form.invoiceDueDays ?? 7)}
+              onChange={(v) => setForm({ ...form, invoiceDueDays: Math.min(365, Math.max(0, Math.round(Number(v) || 0))) })}
+            />
+            <Field
+              label="ใบเสนอราคายืนราคา (วัน)"
+              type="number"
+              value={String(form.quoteValidDays ?? 30)}
+              onChange={(v) => setForm({ ...form, quoteValidDays: Math.min(365, Math.max(0, Math.round(Number(v) || 0))) })}
+            />
+          </div>
+          <p className="text-[10px] text-brown-faint">แก้วันที่ / ครบกำหนดรายใบได้ที่หน้าเอกสารของบิลนั้น</p>
         </div>
       </div>
       <Field
