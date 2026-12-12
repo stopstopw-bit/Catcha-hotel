@@ -186,10 +186,14 @@ export function resolveGroomForm(config?: GroomFormConfig): GroomField[] {
 
 /**
  * ตัวเลือก "อื่นๆ" — เลือกแล้วต้องมีช่องให้ลูกค้าพิมพ์เอง (เจ้าของขอ 2026-11-15)
- * นับทั้ง key "other" ของระบบ และตัวเลือกที่ร้านเพิ่มเองที่ชื่อมีคำว่า "อื่น"/other
+ * นับทั้ง key "other" ของระบบ และตัวเลือกที่ร้านเพิ่มเองที่ชื่อ "ขึ้นต้น" ด้วยคำว่า "อื่น"/other (เช่น "➕ อื่นๆ (ระบุ)")
+ * ห้ามนับคำว่า "อื่น" กลางประโยค — "✅ เคยอาบที่อื่นแล้ว" / "เข้ากับตัวอื่นได้" ไม่ใช่ช่องอื่นๆ
+ * (เคยนับ → ลูกค้าเลือกแล้วโดนบังคับพิมพ์ช่องอื่นๆ บันทึกฟอร์มไม่ได้ 2026-12-12)
  */
 export function isOtherOption(o: { key: string; label: string }): boolean {
-  return o.key === "other" || /อื่น|other/i.test(o.label);
+  if (o.key === "other") return true;
+  const text = String(o.label || "").replace(/^[^\p{L}\p{N}]+/u, "");
+  return /^อื่น/.test(text) || /^others?\b/i.test(text);
 }
 
 /** key ที่เก็บข้อความที่ลูกค้าพิมพ์ในช่อง "อื่นๆ" ของคำถามนั้น เช่น temperamentOther */
