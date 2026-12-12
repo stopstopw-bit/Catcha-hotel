@@ -199,6 +199,8 @@ export type SiteConfig = {
   features?: Partial<Record<string, boolean>>;
   /** ชวนเพื่อนรับคูปอง — มูลค่าคูปองต่อคน/อายุคูปอง (ไม่ตั้ง = 100 บาท · 60 วัน) ดู src/lib/referral.ts */
   referral?: { amount?: number; expiresInDays?: number };
+  /** ไทม์ไลน์สถานะบนการ์ดนัด — ชื่อขั้น/ขั้นที่ซ่อน ดู src/lib/booking-timeline.ts */
+  bookingTimeline?: import("./booking-timeline").BookingTimelineConfig;
   /** เกมลุ้นรางวัลใน LINE (วงล้อ / ขูดบัตร) ดู src/lib/game-types.ts · ประวัติการเล่นอยู่ในตาราง game_plays */
   games?: import("./game-types").GameCampaign[];
   /** นัดอาบน้ำขอการ์ดเข้าพักอะไรบ้าง (สมุดวัคซีน/กฎ/บัตร) ดู src/lib/intake-rules.ts */

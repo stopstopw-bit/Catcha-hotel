@@ -16,6 +16,13 @@ import { ExportSheetsButton } from "@/components/ExportSheetsButton";
 import { Icon } from "@/components/Icon";
 import { useConfig } from "@/components/ConfigProvider";
 import { FEATURES, FEATURE_GROUPS, isFeatureOn, type FeatureKey } from "@/lib/features";
+import {
+  TIMELINE_LABEL_DEFAULTS,
+  TIMELINE_LABEL_FIELDS,
+  type BookingTimelineConfig,
+  type TimelineLabelKey,
+  type TimelineStepKey,
+} from "@/lib/booking-timeline";
 import { GROOM_EXTRA_CARDS, groomCardsOf } from "@/lib/intake-rules";
 import { REFERRAL_DEFAULT, referralReward } from "@/lib/referral";
 import { NumInput } from "@/components/NumInput";
@@ -2415,6 +2422,18 @@ function FeaturesTab({
   const [groomCards, setGroomCards] = useState<string[]>(() => groomCardsOf(config));
   // การ์ดอัปเดตยาเห็บหมัด: ขอรูปหลักฐานไหม (เก็บใน intakeRules.fleaProof)
   const [rules, setRules] = useState<IntakeRules>(() => ({ ...config.intakeRules }));
+  // ไทม์ไลน์สถานะบนการ์ดนัด: ชื่อแต่ละขั้น (ว่าง = ชื่อมาตรฐาน) + ขั้นที่ซ่อน
+  const [timeline, setTimeline] = useState<BookingTimelineConfig>(() => ({
+    labels: { ...config.bookingTimeline?.labels },
+    hidden: [...(config.bookingTimeline?.hidden || [])],
+  }));
+  const setTimelineLabel = (k: TimelineLabelKey, v: string) =>
+    setTimeline((t) => ({ ...t, labels: { ...t.labels, [k]: v } }));
+  const toggleTimelineStep = (k: TimelineStepKey, show: boolean) =>
+    setTimeline((t) => ({
+      ...t,
+      hidden: show ? (t.hidden || []).filter((x) => x !== k) : [...(t.hidden || []).filter((x) => x !== k), k],
+    }));
   const toggleGroomCard = (key: string, v: boolean) =>
     setGroomCards((cur) => (v ? [...cur.filter((k) => k !== key), key] : cur.filter((k) => k !== key)));
 
@@ -2424,6 +2443,14 @@ function FeaturesTab({
         e.preventDefault();
         onSave({
           features: form,
+          bookingTimeline: {
+            labels: Object.fromEntries(
+              Object.entries(timeline.labels || {})
+                .map(([k, v]) => [k, (v || "").trim()])
+                .filter(([, v]) => v)
+            ),
+            hidden: timeline.hidden || [],
+          },
           intakeRules: { ...config.intakeRules, ...rules, groomCards },
           referral: {
             amount: Math.max(0, Math.round(Number(referral.amount) || 0)) || REFERRAL_DEFAULT.amount,
@@ -2473,6 +2500,44 @@ function FeaturesTab({
                           );
                         })}
                       </div>
+                    </div>
+                  )}
+                  {f.key === "bookingTimeline" && !locked && form.bookingTimeline && (
+                    <div className="space-y-2 pb-2">
+                      <p className="text-[11px] font-bold text-brown-soft">
+                        ชื่อแต่ละขั้น (เว้นว่าง = ใช้ชื่อเดิม) · ปิดสวิตช์ = ซ่อนขั้นนั้น
+                      </p>
+                      {TIMELINE_LABEL_FIELDS.map((fd) => {
+                        const step = (["booked", "confirmed", "arrived", "ready", "done"] as string[]).includes(fd.key)
+                          ? (fd.key as TimelineStepKey)
+                          : null;
+                        const shown = !step || !(timeline.hidden || []).includes(step);
+                        return (
+                          <div key={fd.key} className={`flex items-end gap-2 ${shown ? "" : "opacity-50"}`}>
+                            <label className="min-w-0 flex-1">
+                              <span className="block text-[10px] font-bold text-brown-soft">{fd.label}</span>
+                              <input
+                                value={timeline.labels?.[fd.key] || ""}
+                                placeholder={TIMELINE_LABEL_DEFAULTS[fd.key]}
+                                onChange={(e) => setTimelineLabel(fd.key, e.target.value)}
+                                className="mt-0.5 min-h-[40px] w-full rounded-catcha-sm border border-catcha-line bg-white px-3 text-sm"
+                              />
+                              {fd.hint && <span className="block text-[10px] text-brown-faint">{fd.hint}</span>}
+                            </label>
+                            {step && (
+                              <button
+                                type="button"
+                                onClick={() => toggleTimelineStep(step, !shown)}
+                                className={`mb-0.5 min-h-[40px] shrink-0 rounded-full px-3 text-[11px] font-bold ${
+                                  shown ? "bg-sage/20 text-ok" : "bg-paper text-brown-soft"
+                                }`}
+                              >
+                                {shown ? "โชว์" : "ซ่อน"}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                   {f.key === "referral" && !locked && form.referral && (
