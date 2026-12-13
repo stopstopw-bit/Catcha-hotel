@@ -16,7 +16,7 @@ import { sendTelegramLater } from "@/lib/after-response";
 import { parseGroomInfo, groomInfoSummary } from "@/lib/groom-info";
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
-import { isOtherOption, otherTextKey, pickedOther, resolveGroomForm } from "@/lib/groom-form";
+import { groomFieldHidden, isOtherOption, otherTextKey, pickedOther, resolveGroomForm } from "@/lib/groom-form";
 import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
 import { requireCustomerSession, noCustomerSessionResponse } from "@/lib/customer-session";
 
@@ -119,6 +119,8 @@ async function postHandler(req: NextRequest) {
   }
   const fields = t.kind === "stay" ? resolveStayForm(cfg.stayForm) : resolveGroomForm(cfg.groomForm);
   const payload = sanitizeInfo(fields, info);
+  // อาบครั้งแรก → ไม่เก็บคำตอบวิธีเป่าขน (ข้อนี้ถูกซ่อนในฟอร์ม อาจมีค่าเก่าค้าง)
+  if (t.kind !== "stay") for (const f of fields) if (groomFieldHidden(f.key, payload)) delete payload[f.key];
   // ฟอร์มรวม เข้าพัก + อาบก่อนกลับ — ส่วนอาบน้ำเก็บเป็นประวัติอาบน้ำของน้องด้วย
   const groomFields = resolveGroomForm(cfg.groomForm);
   const groomPayload =

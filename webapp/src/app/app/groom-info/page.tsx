@@ -7,7 +7,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLiff } from "@/components/LiffProvider";
 import { useConfig } from "@/components/ConfigProvider";
-import { isOtherOption, otherTextKey, pickedOther, resolveGroomForm, type GroomField } from "@/lib/groom-form";
+import { groomFieldHidden, isOtherOption, otherTextKey, pickedOther, resolveGroomForm, type GroomField } from "@/lib/groom-form";
 import { combinedBathFields, combinedBathHidden, resolveStayForm } from "@/lib/stay-form";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { BTN_PRIMARY, PageHeader } from "@/components/PageHeader";
@@ -126,7 +126,8 @@ function GroomInfoContent() {
         .map(([k, v]) => [k.slice(BATH_PREFIX.length), v])
     );
   const fieldsFor = (f: CatForm) => {
-    if (!f.bath) return fields;
+    // ฟอร์มก่อนอาบน้ำ: ตอบว่าอาบครั้งแรก → ไม่ถามวิธีเป่าขน
+    if (!f.bath) return isStay ? fields : fields.filter((fd) => !groomFieldHidden(fd.key, f.answers));
     const ba = bathAnswersOf(f);
     return [
       ...fields,

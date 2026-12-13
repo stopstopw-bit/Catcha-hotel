@@ -165,6 +165,14 @@ export const GROOM_FORM_DEFAULTS: GroomField[] = [
   },
 ];
 
+/**
+ * ข้อที่ซ่อนตามคำตอบข้ออื่น — ลูกค้าตอบว่าอาบครั้งแรก ไม่ต้องถามว่าเคยเป่าขนแบบไหน (เจ้าของขอ 2026-12-13)
+ * ใช้ทั้งฟอร์มก่อนอาบน้ำปกติ และส่วนอาบน้ำของฟอร์มรวม เข้าพัก + อาบก่อนกลับ
+ */
+export function groomFieldHidden(key: string, answers: Record<string, unknown>): boolean {
+  return key === "dryMethod" && answers.bathedBefore === "no";
+}
+
 /** รวมค่าเริ่มต้นกับที่ร้านแก้เอง — คืนรายการคำถามที่ใช้แสดงจริง */
 export function resolveGroomForm(config?: GroomFormConfig): GroomField[] {
   return GROOM_FORM_DEFAULTS.map((def) => {
