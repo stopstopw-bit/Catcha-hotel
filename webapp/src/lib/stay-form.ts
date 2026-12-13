@@ -1,4 +1,4 @@
-import { type GroomField, type GroomFormConfig } from "./groom-form";
+import { groomFieldHidden, type GroomField, type GroomFormConfig } from "./groom-form";
 
 /**
  * โครงคำถามฟอร์ม "ข้อมูลน้องก่อนเข้าพัก" — คนละชุดกับฟอร์มก่อนอาบน้ำ (เน้นการกิน การดูแล นิสัยตอนอยู่ห้อง)
@@ -142,7 +142,7 @@ export function combinedBathFields(
 
 /** ข้อที่ซ่อนตามคำตอบข้ออื่น — อาบครั้งแรก ไม่ต้องถามว่าเคยเป่าขนแบบไหน */
 export function combinedBathHidden(key: string, bathAnswers: Record<string, unknown>): boolean {
-  return key === "dryMethod" && bathAnswers.bathedBefore === "no";
+  return groomFieldHidden(key, bathAnswers);
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 } from "@/lib/customers-store";
 import { isFeatureOn } from "@/lib/features";
 import { groomInfoSummary, parseGroomInfo } from "@/lib/groom-info";
-import { resolveGroomForm, type GroomField } from "@/lib/groom-form";
+import { groomFieldHidden, resolveGroomForm, type GroomField } from "@/lib/groom-form";
 import { resolveStayForm, STAY_FORM_DEFAULTS } from "@/lib/stay-form";
 
 function escapeHtml(s: string) {
@@ -69,7 +69,8 @@ function formSection(
   // คำถามที่ร้านเปิดอยู่ตอนนี้ + ข้อที่ลูกค้าเคยตอบไว้แต่ร้านปิดไปทีหลัง (คำตอบเก่าไม่หาย)
   const current: GroomField[] = form === "stay" ? resolveStayForm(cfg.stayForm) : resolveGroomForm(cfg.groomForm);
   const extra = form === "stay" ? STAY_FORM_DEFAULTS.filter((f) => f.key in info && !current.some((c) => c.key === f.key)) : [];
-  const fields = [...current, ...extra];
+  // ข้อที่ซ่อนตามคำตอบ (อาบครั้งแรก → ไม่ถามวิธีเป่าขน) ไม่ต้องขึ้นว่า "ยังไม่ตอบ"
+  const fields = [...current, ...extra].filter((f) => !groomFieldHidden(f.key, info));
   const required = new Set(fields.filter((f) => f.required).map((f) => f.label));
   const rows = Object.entries(groomInfoSummary(info, fields)).map(([label, v]) => ({
     label,
