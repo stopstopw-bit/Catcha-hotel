@@ -2085,6 +2085,7 @@ export const BLOG_POSTS: BlogPost[] = [
     datePublished: "2026-12-14",
     readMinutes: 4,
     emoji: "🧴",
+    cover: "/blog/cat-bath-at-home-or-shop-bangna.jpg",
     blocks: [
       {
         type: "p",
