@@ -114,14 +114,14 @@ export const GROOM_MENUS = {
 
 export const GROOM_SPECIALS = {
   th: [
-    { name: "แก้ขนพันกัน", price: "100–500" },
-    { name: "ขจัดคราบเฉพาะจุด", price: "200–500" },
-    { name: "Catcha Premium ทรีตเมนต์บำรุงขน", price: "360" },
+    { name: "สางขนพัน / สังกะตัง", price: "100–500" },
+    { name: "ขจัดคราบเหลืองเฉพาะจุด", price: "200–500" },
+    { name: "หยดยาป้องกันปรสิต", price: "360" },
   ],
   en: [
-    { name: "Detangling matted fur", price: "100–500" },
-    { name: "Deep stain removal (spot)", price: "200–500" },
-    { name: "Catcha Premium coat treatment", price: "360" },
+    { name: "Detangling / matted fur", price: "100–500" },
+    { name: "Yellow stain removal (spot)", price: "200–500" },
+    { name: "Parasite prevention drops", price: "360" },
   ],
 } as const;
 
