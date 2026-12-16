@@ -115,7 +115,7 @@ export function localBusinessNode() {
     },
     makesOffer: [
       { "@type": "Offer", name: "รับฝากแมว ห้องพักแมวห้องแอร์", price: "350", priceCurrency: "THB" },
-      { "@type": "Offer", name: "อาบน้ำแมว เป่าขน", price: "400", priceCurrency: "THB" },
+      { "@type": "Offer", name: "อาบน้ำแมว เป่าขน", price: "500", priceCurrency: "THB" },
     ],
   };
 }

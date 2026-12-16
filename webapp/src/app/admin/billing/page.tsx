@@ -22,7 +22,7 @@ import { formatThaiDateShort } from "@/lib/format-thai-date";
 import { bangkokToday } from "@/lib/bangkok-date";
 import {
   GROOM_PROGRAMS,
-  GROOM_SIZES,
+  programSizes,
   groomPrice,
   groomProgram,
   groomSizeLabel,
@@ -356,7 +356,7 @@ function computeLineBase(
   if (it.kind === "grooming") {
     const prog = groomProgram(it.program, programs);
     const unit = it.priceOverride ?? groomPrice(it.program, it.breed, it.size, programs);
-    const base = `${prog?.name || "อาบน้ำ"} · ${it.breed} · ${groomSizeLabel(it.size)}`;
+    const base = `${prog?.name || "อาบน้ำ"} · ${it.breed} · ${groomSizeLabel(it.size, prog)}`;
     return {
       label: withCat(qty > 1 ? `${base} × ${qty}` : base),
       amount: unit * qty,
@@ -2755,7 +2755,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
                           }
                           className={sub}
                         >
-                          {GROOM_SIZES.map((s) => (
+                          {programSizes(prog).map((s) => (
                             <option key={s.id} value={s.id}>
                               {s.label}
                             </option>

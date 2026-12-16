@@ -1,7 +1,7 @@
 import type { SiteConfig } from "./config-types";
 import { getSupabase } from "./supabase/server";
 import { generateAiText } from "./ai-text";
-import { GROOM_SIZES, resolveGroomPrograms } from "./grooming-prices";
+import { GROOM_SIZES, programSizes, resolveGroomPrograms } from "./grooming-prices";
 import { bangkokNowTime, bangkokToday } from "./bangkok-date";
 import { AI_CHAT_FACTS_DEFAULT, type AiChatMode } from "./ai-chat-defaults";
 
@@ -99,9 +99,9 @@ function roomFacts(config: SiteConfig) {
 }
 
 function groomFacts(config: SiteConfig) {
-  const sizes = GROOM_SIZES.map((z) => z.label).join(" / ");
   return resolveGroomPrograms(config.groomPricePrograms)
     .map((p) => {
+      const sizes = programSizes(p).map((z) => z.label).join(" / ");
       const rows = p.breeds
         .map((b) => `  · ${b.breed}: ${GROOM_SIZES.map((z) => (b.prices?.[z.id] ? `${b.prices[z.id]}` : "-")).join(" / ")} บาท`)
         .join("\n");

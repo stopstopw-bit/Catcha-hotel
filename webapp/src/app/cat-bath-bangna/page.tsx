@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "อาบน้ำแมว บางนา ศรีนครินทร์ พัฒนาการ แบบ Private รับทีละบ้าน | CatCha Hotel",
   description:
-    "หาที่อาบน้ำแมวโซนบางนา ศรีนครินทร์ พัฒนาการ เมกาบางนา? CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน ไม่เจอแมวแปลกหน้า แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู เริ่ม 400.-",
+    "หาที่อาบน้ำแมวโซนบางนา ศรีนครินทร์ พัฒนาการ เมกาบางนา? CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน ไม่เจอแมวแปลกหน้า แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู เริ่ม 500.-",
   keywords: [
     "อาบน้ำแมว บางนา",
     "อาบน้ำแมว ศรีนครินทร์",
@@ -49,9 +49,9 @@ export const metadata: Metadata = {
     locale: "th_TH",
     url: `${SITE_URL}/cat-bath-bangna`,
     siteName: "CatCha Hotel",
-    title: "อาบน้ำแมว บางนา–ศรีนครินทร์–พัฒนาการ | CatCha Hotel เริ่ม 400.-",
+    title: "อาบน้ำแมว บางนา–ศรีนครินทร์–พัฒนาการ | CatCha Hotel เริ่ม 500.-",
     description: "อาบแบบ Private รับทีละบ้าน แชมพูพรีเมียม เป่าแห้งถึงชั้นใน",
-    images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 853, height: 1280, alt: "อาบน้ำแมวโซนบางนา CatCha Hotel" }],
+    images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 1024, height: 1536, alt: "อาบน้ำแมวโซนบางนา CatCha Hotel" }],
   },
   robots: { index: true, follow: true },
 };
@@ -87,8 +87,8 @@ function jsonLd(bath?: GroomProgram, degrease?: GroomProgram) {
         provider: { "@id": BUSINESS_ID },
         areaServed: ["บางนา", "ศรีนครินทร์", "พัฒนาการ", "เมกาบางนา", "อุดมสุข", "สวนหลวง"],
         offers: [
-          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 400)), priceCurrency: "THB" },
-          { "@type": "Offer", name: degrease?.name || "อาบน้ำ+ขจัดคราบมัน", price: String(cheapestPrice(degrease, 500)), priceCurrency: "THB" },
+          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 500)), priceCurrency: "THB" },
+          { "@type": "Offer", name: degrease?.name || "อาบน้ำ+ขจัดคราบมัน", price: String(cheapestPrice(degrease, 600)), priceCurrency: "THB" },
         ],
       },
       {
@@ -114,9 +114,9 @@ export default async function CatBathBangnaPage() {
   const advancePrices = [premium, malaseb]
     .map((p) => cheapestPrice(p, 0))
     .filter((n) => n > 0);
-  const bathFrom = cheapestPrice(bath, 400);
-  const degreaseFrom = cheapestPrice(degrease, 500);
-  const advanceFrom = advancePrices.length ? Math.min(...advancePrices) : 700;
+  const bathFrom = cheapestPrice(bath, 500);
+  const degreaseFrom = cheapestPrice(degrease, 600);
+  const advanceFrom = advancePrices.length ? Math.min(...advancePrices) : 800;
   return (
     <main className="mx-auto max-w-3xl px-5 pb-16 pt-8">
       <script
@@ -129,7 +129,7 @@ export default async function CatBathBangnaPage() {
       <h1 className="mt-3 text-2xl font-extrabold leading-snug text-catcha-chocolate md:text-3xl">
         อาบน้ำแมว บางนา · ศรีนครินทร์ · พัฒนาการ
         <span className="block text-lg text-latte-deep md:text-xl">
-          อาบแบบ Private รับทีละบ้าน เริ่ม 400.-
+          อาบแบบ Private รับทีละบ้าน เริ่ม {bathFrom.toLocaleString()}.-
         </span>
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-brown-soft">
@@ -200,8 +200,8 @@ export default async function CatBathBangnaPage() {
           <Image
             src="/catalog/grooming/grooming-menu.jpg"
             alt="เมนูราคาอาบน้ำแมว โซนบางนา ศรีนครินทร์ พัฒนาการ CatCha Hotel"
-            width={853}
-            height={1280}
+            width={1024}
+            height={1536}
             sizes="(max-width: 640px) 100vw, 448px"
             className="h-auto w-full rounded-catcha border border-catcha-line shadow-catcha-sm"
           />

@@ -9,7 +9,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { SiteConfig, BoardingRuleBlock } from "@/lib/config-types";
 import type { RoomType } from "@/lib/business";
-import { GROOM_SIZES, resolveGroomPrograms, type GroomProgram, type GroomSize } from "@/lib/grooming-prices";
+import { programSizeKg, programSizes, resolveGroomPrograms, type GroomProgram, type GroomSize } from "@/lib/grooming-prices";
 import { adminJson } from "@/lib/admin-fetch";
 import { toJpegDataUrl } from "@/lib/image-convert";
 import { ExportSheetsButton } from "@/components/ExportSheetsButton";
@@ -1125,6 +1125,40 @@ function GroomProgramsTab({
             </button>
           </div>
 
+          {/* เกณฑ์น้ำหนักของโปรแกรมนี้ — โปรแกรมพิเศษอาจใช้คนละเกณฑ์กับอาบน้ำปกติ */}
+          <div className="mb-3 rounded-catcha-sm bg-paper/60 p-2.5">
+            <p className="mb-1.5 text-[11px] font-bold text-brown-soft">เกณฑ์น้ำหนัก (กก.)</p>
+            <div className="flex gap-2">
+              {(
+                [
+                  ["kitten", "ลูกแมว ไม่เกิน"],
+                  ["m", "M ไม่เกิน"],
+                  ["l", "L ไม่เกิน (ว่างได้)"],
+                ] as const
+              ).map(([key, label]) => {
+                const kg = prog.sizeKg ?? programSizeKg();
+                const val = key === "l" ? kg.l ?? "" : kg[key];
+                return (
+                  <label key={key} className="flex-1 text-[10px] font-bold text-brown-soft">
+                    {label}
+                    <NumInput
+                      type="number"
+                      step="0.5"
+                      value={val}
+                      onChange={(e) => {
+                        const n = Number(e.target.value) || 0;
+                        const next = { ...kg, [key]: n } as { kitten: number; m: number; l?: number };
+                        if (!next.l) delete next.l;
+                        updateProgram(progIdx, { sizeKg: next });
+                      }}
+                      className="mt-1 w-full rounded-catcha-sm border border-catcha-line bg-card px-2 py-1.5 text-xs"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="space-y-2">
             {prog.breeds.map((b, breedIdx) => (
               <div
@@ -1148,7 +1182,7 @@ function GroomProgramsTab({
                   </button>
                 </div>
                 <div className="flex gap-2">
-                  {GROOM_SIZES.map((sz) => (
+                  {programSizes(prog).map((sz) => (
                     <label key={sz.id} className="flex-1 text-[10px] font-bold text-brown-soft">
                       {sz.label}
                       <NumInput

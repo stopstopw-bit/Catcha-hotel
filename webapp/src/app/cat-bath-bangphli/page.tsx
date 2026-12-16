@@ -27,9 +27,9 @@ function cheapestPrice(prog: GroomProgram | undefined, fallback: number): number
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "อาบน้ำแมว บางพลี อาบแบบ Private เริ่ม 400.- | CatCha Hotel",
+  title: "อาบน้ำแมว บางพลี อาบแบบ Private เริ่ม 500.- | CatCha Hotel",
   description:
-    "ร้านอาบน้ำแมวในอำเภอบางพลี สมุทรปราการ อาบแบบ Private รับทีละบ้าน เป่าแห้งสนิท รวมตัดเล็บ เช็ดหู มีโปรแกรมขจัดคราบมัน ยับยั้งเชื้อรา Malaseb ใกล้บางแก้ว กิ่งแก้ว เมกาบางนา",
+    "ร้านอาบน้ำแมวในอำเภอบางพลี สมุทรปราการ อาบแบบ Private รับทีละบ้าน เป่าแห้งสนิท รวมตัดเล็บ เช็ดหู มีโปรแกรมขจัดคราบมัน ดูแลผิวหนัง Malaseb ใกล้บางแก้ว กิ่งแก้ว เมกาบางนา",
   keywords: ["อาบน้ำแมว บางพลี", "ร้านอาบน้ำแมว บางพลี", "อาบน้ำแมว บางแก้ว", "อาบน้ำแมว กิ่งแก้ว", "อาบน้ำแมว ใกล้ฉัน"],
   alternates: { canonical: PATH },
   openGraph: {
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     locale: "th_TH",
     url: `${SITE_URL}${PATH}`,
     siteName: "CatCha Hotel",
-    title: "อาบน้ำแมว บางพลี | CatCha Hotel เริ่ม 400.-",
+    title: "อาบน้ำแมว บางพลี | CatCha Hotel เริ่ม 500.-",
     description: "อาบแบบ Private รับทีละบ้าน พี่เลี้ยงใจเย็นกับแมวขี้กลัว",
   },
   robots: { index: true, follow: true },
@@ -54,7 +54,7 @@ const FAQS = [
   },
   {
     q: "มีบริการตัดขนไหม?",
-    a: "ทางร้านไม่มีบริการตัดขนค่ะ มีอาบน้ำ-เป่าขน ขจัดคราบมัน ยับยั้งเชื้อรา (Malaseb) และ Catcha Premium สำหรับแมวขนยาว",
+    a: "ทางร้านไม่มีบริการตัดขนค่ะ มีอาบน้ำ-เป่าขน ขจัดคราบมัน ดูแลผิวหนัง (แชมพู Malaseb) และ Catcha Premium สำหรับแมวขนยาว",
   },
   {
     q: "มีรับ-ส่งน้องไหม?",
@@ -67,7 +67,7 @@ export default async function CatBathBangphliPage() {
   const config = await getSiteConfig();
   const programs = resolveGroomPrograms(config.groomPricePrograms);
   const rows = programs.map((p) => ({ name: p.name, from: cheapestPrice(p, 0) })).filter((r) => r.from > 0);
-  const bathFrom = rows.length ? Math.min(...rows.map((r) => r.from)) : 400;
+  const bathFrom = rows.length ? Math.min(...rows.map((r) => r.from)) : 500;
 
   const jsonLd = {
     "@context": "https://schema.org",

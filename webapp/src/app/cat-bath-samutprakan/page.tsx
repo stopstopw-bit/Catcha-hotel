@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "อาบน้ำแมว เทพารักษ์ หนามแดง สมุทรปราการ ร้านใกล้บ้าน รับทีละบ้าน | CatCha Hotel",
   description:
-    "ร้านอาบน้ำแมวในย่านเทพารักษ์–หนามแดง สมุทรปราการ ใกล้สำโรง บางพลี ปากน้ำ — CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู มีรถรับ-ส่งน้องถึงบ้าน เริ่ม 400.-",
+    "ร้านอาบน้ำแมวในย่านเทพารักษ์–หนามแดง สมุทรปราการ ใกล้สำโรง บางพลี ปากน้ำ — CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู มีรถรับ-ส่งน้องถึงบ้าน เริ่ม 500.-",
   keywords: [
     "อาบน้ำแมว เทพารักษ์",
     "อาบน้ำแมว หนามแดง",
@@ -48,9 +48,9 @@ export const metadata: Metadata = {
     locale: "th_TH",
     url: `${SITE_URL}/cat-bath-samutprakan`,
     siteName: "CatCha Hotel",
-    title: "อาบน้ำแมว เทพารักษ์–หนามแดง สมุทรปราการ | CatCha Hotel เริ่ม 400.-",
+    title: "อาบน้ำแมว เทพารักษ์–หนามแดง สมุทรปราการ | CatCha Hotel เริ่ม 500.-",
     description: "ร้านอยู่ในย่านเทพารักษ์ อาบแบบ Private รับทีละบ้าน มีรถรับ-ส่งน้อง",
-    images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 853, height: 1280, alt: "อาบน้ำแมว เทพารักษ์ สมุทรปราการ CatCha Hotel" }],
+    images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 1024, height: 1536, alt: "อาบน้ำแมว เทพารักษ์ สมุทรปราการ CatCha Hotel" }],
   },
   robots: { index: true, follow: true },
 };
@@ -66,7 +66,7 @@ const FAQS = [
   },
   {
     q: "แมวเป็นเชื้อรา/ขนมัน อาบที่นี่ได้ไหม?",
-    a: "ได้ค่ะ มีโปรแกรมอาบน้ำขจัดคราบมัน และโปรแกรมอาบยับยั้งเชื้อรา (Malaseb) ถ้าน้องกำลังรักษากับคุณหมออยู่ แนะนำแจ้งพี่เลี้ยงก่อนวันนัด และเป่าแห้งสนิทถึงขนชั้นในทุกตัวเพื่อไม่ให้เชื้อราลามค่ะ",
+    a: "ได้ค่ะ มีโปรแกรมอาบน้ำขจัดคราบมัน และโปรแกรมดูแลผิวหนัง แชมพู Malaseb (สำหรับผิวที่เสี่ยงเชื้อรา) ถ้าน้องกำลังรักษากับคุณหมออยู่ แนะนำแจ้งพี่เลี้ยงก่อนวันนัด และเป่าแห้งสนิทถึงขนชั้นในทุกตัวเพื่อไม่ให้เชื้อราลามค่ะ",
   },
   {
     q: "อาบน้ำแล้วฝากค้างต่อได้ไหม?",
@@ -86,8 +86,8 @@ function jsonLd(bath?: GroomProgram, degrease?: GroomProgram) {
         provider: { "@id": BUSINESS_ID },
         areaServed: ["เทพารักษ์", "หนามแดง", "สำโรง", "บางพลี", "ปากน้ำ", "บางแก้ว", "สมุทรปราการ"],
         offers: [
-          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 400)), priceCurrency: "THB" },
-          { "@type": "Offer", name: degrease?.name || "อาบน้ำ+ขจัดคราบมัน", price: String(cheapestPrice(degrease, 500)), priceCurrency: "THB" },
+          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 500)), priceCurrency: "THB" },
+          { "@type": "Offer", name: degrease?.name || "อาบน้ำ+ขจัดคราบมัน", price: String(cheapestPrice(degrease, 600)), priceCurrency: "THB" },
         ],
       },
       localBusinessNode(),
@@ -108,9 +108,9 @@ export default async function CatBathSamutprakanPage() {
   const advancePrices = [premium, malaseb]
     .map((p) => cheapestPrice(p, 0))
     .filter((n) => n > 0);
-  const bathFrom = cheapestPrice(bath, 400);
-  const degreaseFrom = cheapestPrice(degrease, 500);
-  const advanceFrom = advancePrices.length ? Math.min(...advancePrices) : 700;
+  const bathFrom = cheapestPrice(bath, 500);
+  const degreaseFrom = cheapestPrice(degrease, 600);
+  const advanceFrom = advancePrices.length ? Math.min(...advancePrices) : 800;
   return (
     <main className="mx-auto max-w-3xl px-5 pb-16 pt-8">
       <script
@@ -123,7 +123,7 @@ export default async function CatBathSamutprakanPage() {
       <h1 className="mt-3 text-2xl font-extrabold leading-snug text-catcha-chocolate md:text-3xl">
         อาบน้ำแมว เทพารักษ์ · หนามแดง · สมุทรปราการ
         <span className="block text-lg text-latte-deep md:text-xl">
-          ร้านอยู่ในย่านนี้ อาบแบบ Private เริ่ม 400.-
+          ร้านอยู่ในย่านนี้ อาบแบบ Private เริ่ม {bathFrom.toLocaleString()}.-
         </span>
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-brown-soft">
@@ -194,8 +194,8 @@ export default async function CatBathSamutprakanPage() {
           <Image
             src="/catalog/grooming/grooming-menu.jpg"
             alt="เมนูราคาอาบน้ำแมว เทพารักษ์ หนามแดง สมุทรปราการ CatCha Hotel"
-            width={853}
-            height={1280}
+            width={1024}
+            height={1536}
             sizes="(max-width: 640px) 100vw, 448px"
             className="h-auto w-full rounded-catcha border border-catcha-line shadow-catcha-sm"
           />
