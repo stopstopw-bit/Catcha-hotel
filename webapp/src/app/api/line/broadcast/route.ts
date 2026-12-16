@@ -12,7 +12,7 @@ import {
   DEFAULT_REGULAR_MIN_VISITS,
 } from "@/lib/customer-segments";
 import { buildBroadcastButtons, parseBroadcastActions } from "@/lib/line-broadcast";
-import { buildPromoFlex, multicastLineMessage } from "@/lib/line";
+import { buildPromoFlex, multicastLineMessage, PROMO_IMAGE_RATIOS } from "@/lib/line";
 import { getLineCredentials, getAppUrlFromEnv } from "@/lib/line-config";
 import { TIER_LABELS } from "@/lib/customer-tier";
 import { getSiteConfig } from "@/lib/config-store";
@@ -180,6 +180,7 @@ export async function POST(req: NextRequest) {
       promoUrl,
       discountLabel,
       buttons: buttons.length ? buttons : undefined,
+      imageRatio: PROMO_IMAGE_RATIOS.find((r) => r === body.imageRatio),
     }, (await getSiteConfig()).cards?.promo);
     if (body.preview) {
       return NextResponse.json({ ok: true, preview: [flex], count: lineIds.length });

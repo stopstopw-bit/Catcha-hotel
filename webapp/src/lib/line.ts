@@ -613,6 +613,9 @@ export function buildReminderFlex(booking: {
   }, style);
 }
 
+export const PROMO_IMAGE_RATIOS = ["20:13", "4:3", "1:1", "3:4"] as const;
+export type PromoImageRatio = (typeof PROMO_IMAGE_RATIOS)[number];
+
 export function buildPromoFlex(data: {
   title: string;
   body: string;
@@ -620,13 +623,15 @@ export function buildPromoFlex(data: {
   promoUrl: string;
   discountLabel?: string;
   buttons?: { label: string; uri: string }[];
+  /** สัดส่วนรูปบนการ์ด — ร้านเลือกเองตอนส่งโปร */
+  imageRatio?: PromoImageRatio;
 }, style?: CardStyleConfig) {
   const hero = data.imageUrl
     ? {
         type: "image" as const,
         url: data.imageUrl,
         size: "full" as const,
-        aspectRatio: "20:13" as const,
+        aspectRatio: PROMO_IMAGE_RATIOS.find((r) => r === data.imageRatio) || "20:13",
         aspectMode: "cover" as const,
       }
     : {
