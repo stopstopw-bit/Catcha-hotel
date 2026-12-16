@@ -34,6 +34,39 @@ import { CheckBox, EmptyState, MoreMenu, SearchField, SectionLabel, Segmented } 
 import { NumInput } from "@/components/NumInput";
 import { CatalogEnEditor } from "@/components/CatalogEnEditor";
 
+type PromoRatio = "20:13" | "4:3" | "1:1" | "3:4";
+const PROMO_RATIOS: { value: PromoRatio; label: string }[] = [
+  { value: "20:13", label: "แนวนอน" },
+  { value: "4:3", label: "กว้าง" },
+  { value: "1:1", label: "จัตุรัส" },
+  { value: "3:4", label: "แนวตั้ง" },
+];
+const ratioHeight = (r: PromoRatio) => {
+  const [w, h] = r.split(":").map(Number);
+  return h / w;
+};
+/** อ่านขนาดรูปแล้วเลือกสัดส่วนที่ใกล้ที่สุด */
+function nearestRatio(file: File): Promise<PromoRatio | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const hw = img.naturalHeight / img.naturalWidth;
+      let best: PromoRatio = "20:13";
+      for (const r of PROMO_RATIOS) {
+        if (Math.abs(ratioHeight(r.value) - hw) < Math.abs(ratioHeight(best) - hw)) best = r.value;
+      }
+      resolve(best);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
 /** กลุ่มลูกค้าสำเร็จรูป — ติ๊กได้หลายกลุ่ม ระบบเลือกคนที่ตรงทุกข้อ */
 const SEGMENT_CHIPS: { id: SegmentId | "inactive90"; label: string }[] = [
   { id: "regular", label: "ขาประจำ" },
@@ -165,6 +198,7 @@ export default function PromosAdminPage() {
   const [broadcastTitle, setBroadcastTitle] = useState("");
   const [broadcastBody, setBroadcastBody] = useState("");
   const [broadcastImage, setBroadcastImage] = useState("");
+  const [broadcastRatio, setBroadcastRatio] = useState<PromoRatio>("20:13");
   const [broadcastActions, setBroadcastActions] = useState<BroadcastActionId[]>([
     "line_chat",
   ]);
@@ -271,6 +305,7 @@ export default function PromosAdminPage() {
     title: broadcastTitle,
     body: broadcastBody,
     imageData: !broadcastCustom && broadcastImage.startsWith("data:") ? broadcastImage : undefined,
+    imageRatio: broadcastRatio,
     actions: broadcastActions,
     customCardId: broadcastCustom?.id,
   });
@@ -327,6 +362,8 @@ export default function PromosAdminPage() {
 
   const onBroadcastImage = async (file: File) => {
     // ย่อรูปก่อนส่ง — กันรูปโปรใหญ่ๆ ทำให้ payload/สตอเรจบวม (ของเดิมส่ง base64 ดิบทั้งก้อน)
+    // เลือกสัดส่วนที่ใกล้รูปที่สุดให้อัตโนมัติ (ร้านเปลี่ยนเองได้)
+    nearestRatio(file).then((r) => r && setBroadcastRatio(r));
     try {
       setBroadcastImage(await toJpegDataUrl(file, 1200));
     } catch {
@@ -890,6 +927,28 @@ export default function PromosAdminPage() {
                   </button>
                 )}
               </div>
+              {hasBroadcastImage && (
+                <div>
+                  <p className="mb-1.5 text-[11px] font-bold text-brown-soft">สัดส่วนรูปบนการ์ด</p>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {PROMO_RATIOS.map((r) => (
+                      <button
+                        key={r.value}
+                        type="button"
+                        onClick={() => setBroadcastRatio(r.value)}
+                        className={`rounded-xl border px-1 py-2 text-[11px] font-bold leading-tight ${
+                          broadcastRatio === r.value
+                            ? "border-catcha-chocolate bg-honey/30 text-catcha-chocolate"
+                            : "border-catcha-line bg-white text-brown-soft"
+                        }`}
+                      >
+                        {r.value}
+                        <span className="block text-[10px] font-normal">{r.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
 
@@ -918,8 +977,9 @@ export default function PromosAdminPage() {
                     src={broadcastImage}
                     alt="preview"
                     width={260}
-                    height={169}
-                    className="h-[169px] w-full object-cover"
+                    height={Math.round(260 * ratioHeight(broadcastRatio))}
+                    className="w-full object-cover"
+                    style={{ aspectRatio: broadcastRatio.replace(":", " / ") }}
                     unoptimized
                   />
                 ) : (
