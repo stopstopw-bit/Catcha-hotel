@@ -6,6 +6,7 @@ import { LiffStuckBanner } from "@/components/LiffStuckBanner";
 import { AppFeatureGate } from "@/components/AppFeatureGate";
 import { Toaster } from "@/components/Toast";
 import { IBM_Plex_Sans_Thai_Looped } from "next/font/google";
+import { CustomerTextStyle } from "@/components/CustomerTextStyle";
 
 /**
  * ฟอนต์หน้าลูกค้า: แบบมีหัวสมัยใหม่ อ่านง่ายกว่าแบบไม่มีหัว (ลูกค้าบอกตัวเล็ก อ่านยาก — เจ้าของขอ 2026-11-15)
@@ -28,8 +29,9 @@ export default function CustomerLayout({
       <ConfigProvider>
         <LiffProvider>
           <div className={`${looped.variable} customer-app bg-catcha-gradient min-h-screen pb-[calc(6rem+env(safe-area-inset-bottom))]`}>
+            <CustomerTextStyle />
             <LiffStuckBanner />
-            <div className="mx-auto max-w-lg">
+            <div className="customer-zoom mx-auto max-w-lg">
               <AppFeatureGate>{children}</AppFeatureGate>
             </div>
             <CustomerNav />
