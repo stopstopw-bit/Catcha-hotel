@@ -68,7 +68,7 @@ export const GROOM_MENUS = {
     title: { th: "โปรแกรมดูแลพิเศษ", en: "Special care programs" },
     subtitle: {
       th: "Catcha Premium หรือ ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)",
-      en: "Catcha Premium or Anti-Fungal Care (Malaseb)",
+      en: "Catcha Premium or Skin Care & Anti-Fungal (Malaseb)",
     },
     poster: "",
     variants: [
