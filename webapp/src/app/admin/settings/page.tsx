@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  CUSTOMER_FONTS,
+  DEFAULT_CUSTOMER_FONT,
+  clampCustomerSize,
+  customerFontHref,
+  validCustomerColor,
+  type CustomerTextConfig,
+} from "@/lib/customer-fonts";
 import { FLEA_PROOF_OPTIONS, fleaProofMode } from "@/lib/flea-update";
 import type { IntakeRules } from "@/lib/intake-rules";
 
@@ -283,7 +291,10 @@ export default function SettingsPage() {
         <FeaturesTab config={config} saving={saving} onSave={save} />
       )}
       {tab === "shop" && (
-        <ShopTab config={config} saving={saving} onSave={save} />
+        <>
+          <ShopTab config={config} saving={saving} onSave={save} />
+          <CustomerTextCard config={config} saving={saving} onSave={save} />
+        </>
       )}
       {tab === "payment" && (
         <PaymentTab config={config} saving={saving} onSave={save} />
@@ -529,6 +540,113 @@ function ShopTab({
         </label>
       </div>
       <SaveBtn saving={saving} />
+    </form>
+  );
+}
+
+/** ฟอนต์ / ขนาด / สีตัวหนังสือหน้าลูกค้า — ไม่ตั้ง = เหมือนเดิม */
+function CustomerTextCard({
+  config,
+  saving,
+  onSave,
+}: {
+  config: SiteConfig;
+  saving: boolean;
+  onSave: (p: Partial<SiteConfig>) => void;
+}) {
+  const [t, setT] = useState<CustomerTextConfig>(config.customerText || {});
+  useEffect(() => {
+    setT(config.customerText || {});
+  }, [config.customerText]);
+  const font = t.font || DEFAULT_CUSTOMER_FONT;
+  const size = clampCustomerSize(t.size);
+  const color = validCustomerColor(t.color) || "#3d2f25";
+  const href = customerFontHref(font);
+  return (
+    <form
+      className="mt-3 space-y-3 rounded-catcha bg-card p-4 shadow-catcha-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        // บันทึกครบทุกช่องเสมอ (ค่าว่าง = ค่าเดิม) เพราะการบันทึกรวมค่าแบบทับทีละช่อง
+        onSave({
+          customerText: {
+            font: t.font && t.font !== DEFAULT_CUSTOMER_FONT ? t.font : "",
+            size: clampCustomerSize(t.size),
+            color: validCustomerColor(t.color) || "",
+          },
+        });
+      }}
+    >
+      {href && <link rel="stylesheet" href={href} />}
+      <div>
+        <p className="text-sm font-extrabold text-catcha-chocolate">🔤 ตัวอักษรหน้าลูกค้า</p>
+        <p className="text-[11px] text-brown-faint">
+          ฟอนต์ ขนาด และสีตัวหนังสือในหน้าที่ลูกค้าเปิดจาก LINE (หลังบ้านไม่เปลี่ยน)
+        </p>
+      </div>
+      <label className="block text-xs font-bold text-brown-soft">
+        ฟอนต์
+        <select
+          value={font}
+          onChange={(e) => setT({ ...t, font: e.target.value })}
+          className="mt-1 w-full rounded-catcha-sm border border-catcha-line bg-paper px-3 py-2.5 text-sm"
+        >
+          {CUSTOMER_FONTS.map((f) => (
+            <option key={f.name} value={f.name}>
+              {f.name} — {f.note}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-xs font-bold text-brown-soft">
+        ขนาดตัวหนังสือ {size}%
+        <input
+          type="range"
+          min={90}
+          max={130}
+          step={5}
+          value={size}
+          onChange={(e) => setT({ ...t, size: Number(e.target.value) })}
+          className="mt-2 w-full accent-[#8a5a33]"
+        />
+      </label>
+      <label className="flex items-center gap-3 text-xs font-bold text-brown-soft">
+        สีตัวหนังสือหลัก
+        <input
+          type="color"
+          value={color}
+          onChange={(e) => setT({ ...t, color: e.target.value })}
+          className="h-9 w-14 cursor-pointer rounded border border-catcha-line bg-paper"
+        />
+        <button
+          type="button"
+          onClick={() => setT({ ...t, color: undefined })}
+          className="text-[11px] font-bold text-brown-faint underline"
+        >
+          ใช้สีเดิม
+        </button>
+      </label>
+      <div
+        className="rounded-catcha-sm border border-catcha-line bg-paper p-3"
+        style={{ fontFamily: `"${font}", sans-serif`, color, zoom: size / 100 }}
+      >
+        <p className="text-base font-semibold">ตัวอย่าง: สวัสดีค่ะ คุณลูกค้า 🐾</p>
+        <p className="text-sm">น้องมะลิ อาบน้ำ + เป่าขน วันเสาร์ 10:00 น. ราคา 600 บาท</p>
+        <p className="text-xs">กรอกข้อมูลก่อนเข้าพักได้ที่ปุ่มด้านล่าง</p>
+      </div>
+      <SaveBtn saving={saving} />
+      <div className="text-center">
+        <button
+          type="button"
+          onClick={() => {
+            setT({});
+            onSave({ customerText: { font: "", size: 100, color: "" } });
+          }}
+          className="text-xs font-bold text-brown-faint underline"
+        >
+          กลับเป็นค่าเริ่มต้น
+        </button>
+      </div>
     </form>
   );
 }

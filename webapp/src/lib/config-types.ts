@@ -290,6 +290,8 @@ export type SiteConfig = {
   groomMenuVersion?: string;
   /** ราคาเดิมที่ยังใช้กับคิวที่จองถึงวันที่ until (เปลี่ยนราคาแล้วคิวเก่ายังได้ราคาเดิม) */
   groomPriceChange?: import("./grooming-prices").GroomPriceChange;
+  /** ฟอนต์ / ขนาด / สีตัวหนังสือหน้าลูกค้า — ร้านตั้งเองใน ตั้งค่า › ร้าน (ไม่ตั้ง = ค่าเดิม) */
+  customerText?: import("./customer-fonts").CustomerTextConfig;
   /** เนื้อหาหน้ากฎระเบียบการฝาก (ฝั่งลูกค้า) — ไม่ตั้ง = ยังไม่มีหน้านี้ */
   boardingRules?: BoardingRuleBlock[];
   /** เนื้อหาเสริมท้ายหน้าห้องพัก — ทั้งหน้า SEO (/cat-hotel) และหน้าห้องพักในแอปลูกค้า */
