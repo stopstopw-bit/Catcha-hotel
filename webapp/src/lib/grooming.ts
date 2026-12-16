@@ -49,17 +49,17 @@ export const GROOM_MENUS = {
       {
         breed: { th: "แมวพันธุ์ขนสั้น", en: "Short hair" },
         dry: { kitten: 600, m: 750, l: 900 },
-        degrease: { kitten: 700, m: 850, l: 1000 },
+        degrease: { kitten: 750, m: 900, l: 1050 },
       },
       {
         breed: { th: "แมวพันธุ์ขนยาว", en: "Long hair" },
         dry: { kitten: 700, m: 850, l: 1050 },
-        degrease: { kitten: 800, m: 950, l: 1150 },
+        degrease: { kitten: 850, m: 1000, l: 1200 },
       },
       {
         breed: { th: "แรคดอล / เมนคูน (ขนหนาฟู)", en: "Ragdoll / Maine Coon" },
         dry: { kitten: 800, m: 1050, l: 1250 },
-        degrease: { kitten: 900, m: 1150, l: 1350 },
+        degrease: { kitten: 950, m: 1200, l: 1400 },
       },
     ],
   },
@@ -67,7 +67,7 @@ export const GROOM_MENUS = {
     id: "advance",
     title: { th: "โปรแกรมดูแลพิเศษ", en: "Special care programs" },
     subtitle: {
-      th: "Catcha Premium หรือ ดูแลผิวหนัง (แชมพู Malaseb)",
+      th: "Catcha Premium หรือ ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)",
       en: "Catcha Premium or Anti-Fungal Care (Malaseb)",
     },
     poster: "",
@@ -82,7 +82,7 @@ export const GROOM_MENUS = {
       },
       {
         id: "malaseb",
-        name: { th: "ดูแลผิวหนัง (แชมพู Malaseb)", en: "Anti-Fungal Care (Malaseb)" },
+        name: { th: "ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)", en: "Skin & Anti-Fungal Care (Malaseb)" },
         features: {
           th: ["ดูแลผิวหนังที่มีความเสี่ยงต่อเชื้อรา", "ประเมินก่อนบริการ", "หากมีโรคผิวหนัง ควรปรึกษาสัตวแพทย์ก่อน"],
           en: ["For skin at risk of fungal infection", "Assessed before service", "Please consult a vet first for skin conditions"],

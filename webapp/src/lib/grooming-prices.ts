@@ -48,11 +48,11 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
     name: "อาบน้ำ + ขจัดคราบมัน",
     breeds: [
       { breed: "แมวไทย", prices: { kitten: 600, m: 700, l: 800 } },
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 700, m: 850, l: 1000 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 800, m: 950, l: 1150 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 750, m: 900, l: 1050 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 850, m: 1000, l: 1200 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 900, m: 1150, l: 1350 },
+        prices: { kitten: 950, m: 1200, l: 1400 },
       },
     ],
   },
@@ -70,7 +70,7 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
   },
   {
     id: "malaseb",
-    name: "ดูแลผิวหนัง (แชมพู Malaseb)",
+    name: "ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)",
     breeds: [
       { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 800, m: 1000, l: 1200 } },
       { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 900, m: 1100, l: 1350 } },
@@ -174,7 +174,7 @@ export function groomBreedCategoryFor(
 }
 
 /** รุ่นเมนูปัจจุบัน — config ที่บันทึกพร้อมรุ่นนี้แล้วจะไม่ถูกอัปเกรดซ้ำ */
-export const GROOM_MENU_VERSION = "2026-12b";
+export const GROOM_MENU_VERSION = "2026-12c";
 
 /**
  * ราคาเมนูรุ่นก่อน (ต.ค.–ธ.ค. 2026) — ใช้แค่เทียบตอนอัปเกรดค่าที่ร้านบันทึกไว้
@@ -205,6 +205,18 @@ const LEGACY_PRICES_2026_10: Record<string, Record<string, Record<GroomSize, num
   },
 };
 const LEGACY_NAMES: Record<string, string> = { malaseb: "ยับยั้งเชื้อรา (แชมพู Malaseb)" };
+/** ชื่อที่ระบบเคยใส่ให้ (ร้านไม่ได้ตั้งเอง) → เปลี่ยนเป็นชื่อปัจจุบันได้ */
+const SYSTEM_NAMES: Record<string, string[]> = {
+  malaseb: ["ยับยั้งเชื้อรา (แชมพู Malaseb)", "ดูแลผิวหนัง (แชมพู Malaseb)"],
+};
+/** ราคาขจัดคราบมันรุ่นแรกของเมนู ธ.ค. 2026 (ใช้ไม่ถึงวัน) — ช่องที่ยังเป็นค่านี้ → ราคาสุดท้าย */
+const INTERIM_PRICES_2026_12: Record<string, Record<string, Record<GroomSize, number>>> = {
+  "bath-degrease": {
+    แมวพันธุ์ขนสั้น: { kitten: 700, m: 850, l: 1000 },
+    แมวพันธุ์ขนยาว: { kitten: 800, m: 950, l: 1150 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 900, m: 1150, l: 1350 },
+  },
+};
 
 /**
  * อัปเกรดตารางราคาที่ร้านบันทึกไว้ (site_config.groomPricePrograms) เป็นเมนูใหม่ ธ.ค. 2026 ตอนอ่าน
@@ -219,11 +231,12 @@ export function upgradeLegacyGroomPrograms(stored?: GroomProgram[]): GroomProgra
     if (!legacy || !fresh) return p;
     const breeds = (p.breeds || []).map((b) => {
       const old = legacy[b.breed];
+      const interim = INTERIM_PRICES_2026_12[p.id]?.[b.breed];
       const neu = fresh.breeds.find((x) => x.breed === b.breed)?.prices;
       if (!old || !neu || !b.prices) return b;
       const prices = { ...b.prices };
       (["kitten", "m", "l"] as GroomSize[]).forEach((sz) => {
-        if (prices[sz] === old[sz]) prices[sz] = neu[sz];
+        if (prices[sz] === old[sz] || (interim && prices[sz] === interim[sz])) prices[sz] = neu[sz];
       });
       return { ...b, prices };
     });
@@ -234,7 +247,7 @@ export function upgradeLegacyGroomPrograms(stored?: GroomProgram[]): GroomProgra
     void _drop;
     return {
       ...(dropSize ? rest : p),
-      name: LEGACY_NAMES[p.id] && p.name === LEGACY_NAMES[p.id] ? fresh.name : p.name,
+      name: SYSTEM_NAMES[p.id]?.includes(p.name) ? fresh.name : p.name,
       breeds,
     };
   });

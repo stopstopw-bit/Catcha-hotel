@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "อาบน้ำแมว ราคาเริ่ม 500.- แชมพูพรีเมียม | CatCha Hotel บางนา เทพารักษ์",
   description:
-    "อาบน้ำแมวโดยพี่เลี้ยงใจเย็น จับนุ่มนวล แชมพูเกรดพรีเมียม เกรดแมวประกวด — อาบน้ำ-เป่าขนเริ่ม 500.- ขจัดคราบมัน Catcha Premium ดูแลผิวหนัง (แชมพู Malaseb) รวมตัดเล็บ เช็ดหู บริการแบบ Private รับทีละบ้าน ย่านบางนา เทพารักษ์ สมุทรปราการ",
+    "อาบน้ำแมวโดยพี่เลี้ยงใจเย็น จับนุ่มนวล แชมพูเกรดพรีเมียม เกรดแมวประกวด — อาบน้ำ-เป่าขนเริ่ม 500.- ขจัดคราบมัน Catcha Premium ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb) รวมตัดเล็บ เช็ดหู บริการแบบ Private รับทีละบ้าน ย่านบางนา เทพารักษ์ สมุทรปราการ",
   keywords: [
     "อาบน้ำแมว บางนา",
     "อาบน้ำแมว เทพารักษ์",
@@ -193,7 +193,7 @@ export default async function CatBathPage() {
       </div>
       <p className="mt-2 text-[11px] text-brown-soft">
         ขนาดตัว: ลูกแมวไม่เกิน 2 กก. · M มากกว่า 2–6 กก. · L มากกว่า 6 กก. · แมวเกิน 8 กก. ประเมินก่อนบริการ
-        — โปรแกรมดูแลพิเศษ: Catcha Premium และดูแลผิวหนัง (แชมพู Malaseb) เริ่ม{" "}
+        — โปรแกรมดูแลพิเศษ: Catcha Premium และดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb) เริ่ม{" "}
         {advanceFrom.toLocaleString()}.- (ดูเมนูเต็มด้านล่าง)
       </p>
 
@@ -205,7 +205,7 @@ export default async function CatBathPage() {
         {[
           [
             "/catalog/grooming/grooming-menu.jpg",
-            "เมนูอาบน้ำแมว CatCha Grooming: อาบน้ำ-เป่าขน อาบน้ำ+ขจัดคราบมัน Catcha Premium และดูแลผิวหนัง (แชมพู Malaseb) ทุกสายพันธุ์",
+            "เมนูอาบน้ำแมว CatCha Grooming: อาบน้ำ-เป่าขน อาบน้ำ+ขจัดคราบมัน Catcha Premium และดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb) ทุกสายพันธุ์",
           ],
         ].map(([src, alt]) => (
           <a
