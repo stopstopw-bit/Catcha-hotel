@@ -21,16 +21,13 @@ export type GroomProgram = {
   breeds: GroomBreedPrice[];
   /**
    * เกณฑ์น้ำหนักของโปรแกรมนี้ (ไม่ใส่ = ใช้เกณฑ์ปกติ ลูกแมว ≤2 · M ≤6 · L มากกว่านั้น)
-   * เช่น โปรแกรมพิเศษในเมนู ธ.ค. 2026 ใช้ ลูกแมว ≤3 · M ≤5 · L ≤8 กก. — ร้านแก้เองได้ใน ตั้งค่า › โปรแกรมอาบน้ำ
+   * ทุกโปรแกรมใช้เกณฑ์เดียวกัน (เจ้าของยืนยัน 2026-12-16) — ร้านแก้เองได้ใน ตั้งค่า › โปรแกรมอาบน้ำ
    */
   sizeKg?: { kitten: number; m: number; l?: number };
 };
 
 /** เกณฑ์น้ำหนักปกติ (ลูกแมว ≤2 · M ≤6 กก.) */
 export const DEFAULT_SIZE_KG = { kitten: 2, m: 6 } as const;
-
-/** โปรแกรมพิเศษ (Catcha Premium / ดูแลผิวหนัง) ใช้เกณฑ์ต่างจากอาบน้ำปกติ ตามเมนู ธ.ค. 2026 */
-const SPECIAL_SIZE_KG = { kitten: 3, m: 5, l: 8 };
 
 export const GROOM_PROGRAMS: GroomProgram[] = [
   {
@@ -62,7 +59,6 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
   {
     id: "premium",
     name: "Catcha Premium",
-    sizeKg: { ...SPECIAL_SIZE_KG },
     breeds: [
       { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 900, m: 1100, l: 1300 } },
       { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 1000, m: 1200, l: 1450 } },
@@ -75,7 +71,6 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
   {
     id: "malaseb",
     name: "ดูแลผิวหนัง (แชมพู Malaseb)",
-    sizeKg: { ...SPECIAL_SIZE_KG },
     breeds: [
       { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 800, m: 1000, l: 1200 } },
       { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 900, m: 1100, l: 1350 } },
@@ -179,7 +174,7 @@ export function groomBreedCategoryFor(
 }
 
 /** รุ่นเมนูปัจจุบัน — config ที่บันทึกพร้อมรุ่นนี้แล้วจะไม่ถูกอัปเกรดซ้ำ */
-export const GROOM_MENU_VERSION = "2026-12";
+export const GROOM_MENU_VERSION = "2026-12b";
 
 /**
  * ราคาเมนูรุ่นก่อน (ต.ค.–ธ.ค. 2026) — ใช้แค่เทียบตอนอัปเกรดค่าที่ร้านบันทึกไว้
@@ -232,10 +227,14 @@ export function upgradeLegacyGroomPrograms(stored?: GroomProgram[]): GroomProgra
       });
       return { ...b, prices };
     });
+    // รุ่นแรกของเมนูใหม่เคยใส่เกณฑ์ ≤3/5/8 กก. ให้โปรแกรมพิเศษ — เจ้าของให้ใช้เกณฑ์เดียวกันทุกโปรแกรม
+    const k = p.sizeKg;
+    const dropSize = !!k && k.kitten === 3 && k.m === 5 && k.l === 8;
+    const { sizeKg: _drop, ...rest } = p;
+    void _drop;
     return {
-      ...p,
+      ...(dropSize ? rest : p),
       name: LEGACY_NAMES[p.id] && p.name === LEGACY_NAMES[p.id] ? fresh.name : p.name,
-      ...(p.sizeKg === undefined && fresh.sizeKg ? { sizeKg: { ...fresh.sizeKg } } : {}),
       breeds,
     };
   });

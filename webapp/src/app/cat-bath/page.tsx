@@ -193,7 +193,7 @@ export default async function CatBathPage() {
       </div>
       <p className="mt-2 text-[11px] text-brown-soft">
         ขนาดตัว: ลูกแมวไม่เกิน 2 กก. · M มากกว่า 2–6 กก. · L มากกว่า 6 กก. · แมวเกิน 8 กก. ประเมินก่อนบริการ
-        — โปรแกรมดูแลพิเศษ: Catcha Premium และดูแลผิวหนัง (แชมพู Malaseb) ใช้เกณฑ์ ลูกแมว ≤3 กก. · M 3–5 กก. · L 5–8 กก. เริ่ม{" "}
+        — โปรแกรมดูแลพิเศษ: Catcha Premium และดูแลผิวหนัง (แชมพู Malaseb) เริ่ม{" "}
         {advanceFrom.toLocaleString()}.- (ดูเมนูเต็มด้านล่าง)
       </p>
 

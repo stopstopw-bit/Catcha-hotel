@@ -124,7 +124,7 @@ export async function getSiteConfig(): Promise<SiteConfig> {
         groomPriceChange: softened.groomPriceChange ?? {
           until: "2026-12-16",
           programs:
-            softened.groomMenuVersion !== GROOM_MENU_VERSION && softened.groomPricePrograms?.length
+            !softened.groomMenuVersion && softened.groomPricePrograms?.length
               ? softened.groomPricePrograms
               : legacyGroomPrograms(),
         },

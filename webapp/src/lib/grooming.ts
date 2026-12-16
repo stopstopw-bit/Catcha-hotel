@@ -67,8 +67,8 @@ export const GROOM_MENUS = {
     id: "advance",
     title: { th: "โปรแกรมดูแลพิเศษ", en: "Special care programs" },
     subtitle: {
-      th: "Catcha Premium หรือ ดูแลผิวหนัง (แชมพู Malaseb) · ลูกแมว ≤3 กก. · M 3–5 กก. · L 5–8 กก.",
-      en: "Catcha Premium or Anti-Fungal Care (Malaseb) · Kitten ≤3 kg · M 3–5 kg · L 5–8 kg",
+      th: "Catcha Premium หรือ ดูแลผิวหนัง (แชมพู Malaseb)",
+      en: "Catcha Premium or Anti-Fungal Care (Malaseb)",
     },
     poster: "",
     variants: [
