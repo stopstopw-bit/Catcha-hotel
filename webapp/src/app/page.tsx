@@ -23,6 +23,8 @@ import PublicPointsRewards, { getPublicRewards } from "@/components/PublicPoints
 import { getAppUrl } from "@/lib/app-url";
 import { localBusinessNode, faqNode } from "@/lib/seo-schema";
 import { HOME_FAQS as FAQS } from "@/lib/home-faqs";
+import { getSiteConfig } from "@/lib/config-store";
+import { programFromPrice, resolveGroomPrograms } from "@/lib/grooming-prices";
 
 export const revalidate = 300;
 
@@ -139,6 +141,9 @@ function InfoCard({
 export default async function HomePage() {
   if (!isMarketingSite()) redirect("/app");
   const maxRewardDiscount = Math.max(0, ...(await getPublicRewards()).map((r) => r.discount));
+  // ราคา "เริ่ม" ของการ์ดอาบน้ำ ดึงจากตารางราคาที่ร้านตั้งใน ตั้งค่า › โปรแกรมอาบน้ำ
+  const groomPrograms = resolveGroomPrograms((await getSiteConfig()).groomPricePrograms);
+  const from = (id: string, fb: number) => `เริ่ม ${programFromPrice(groomPrograms, id, fb).toLocaleString()}.-`;
   return (
     <main className="overflow-x-hidden">
       <script
@@ -325,9 +330,9 @@ export default async function HomePage() {
           </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {[
-              ["อาบน้ำ – เป่าขน", "เริ่ม 400.-", "อาบสะอาด เป่าแห้งสนิท ตัดเล็บ เช็ดหู"],
-              ["อาบน้ำ + ขจัดคราบมัน", "เริ่ม 500.-", "สำหรับน้องขนมัน คราบเหนียว ขนกลับมาฟู"],
-              ["Catcha Premium", "เริ่ม 700.-", "จัดเต็มครบเซ็ต บำรุงขน แนะนำสำหรับขนยาว"],
+              ["อาบน้ำ – เป่าขน", from("bath-dry", 500), "อาบสะอาด เป่าแห้งสนิท ตัดเล็บ เช็ดหู"],
+              ["อาบน้ำ + ขจัดคราบมัน", from("bath-degrease", 600), "สำหรับน้องขนมัน คราบเหนียว ขนกลับมาฟู"],
+              ["Catcha Premium", from("premium", 900), "จัดเต็มครบเซ็ต บำรุงขน แนะนำสำหรับขนยาว"],
             ].map(([name, price, desc]) => (
               <div
                 key={name}

@@ -1,7 +1,6 @@
 /**
- * ตารางราคาอาบน้ำ/กรูมมิ่ง — จากเมนู CATCHA GROOMING (Landin'Elite)
+ * ตารางราคาอาบน้ำ/กรูมมิ่ง — ค่าเริ่มต้นจากเมนู CatCha Hotel Grooming Menu (ธ.ค. 2026)
  * เลือก โปรแกรม → พันธุ์ → ไซส์ แล้วได้ราคาเลย
- * TODO(config-driven): ย้ายไปแก้ในหน้าตั้งค่าได้ (ดู memory: prefer-config-driven-no-code-edits)
  */
 export type GroomSize = "kitten" | "m" | "l";
 
@@ -20,25 +19,23 @@ export type GroomProgram = {
   id: string;
   name: string;
   breeds: GroomBreedPrice[];
+  /**
+   * เกณฑ์น้ำหนักของโปรแกรมนี้ (ไม่ใส่ = ใช้เกณฑ์ปกติ ลูกแมว ≤2 · M ≤6 · L มากกว่านั้น)
+   * เช่น โปรแกรมพิเศษในเมนู ธ.ค. 2026 ใช้ ลูกแมว ≤3 · M ≤5 · L ≤8 กก. — ร้านแก้เองได้ใน ตั้งค่า › โปรแกรมอาบน้ำ
+   */
+  sizeKg?: { kitten: number; m: number; l?: number };
 };
+
+/** เกณฑ์น้ำหนักปกติ (ลูกแมว ≤2 · M ≤6 กก.) */
+export const DEFAULT_SIZE_KG = { kitten: 2, m: 6 } as const;
+
+/** โปรแกรมพิเศษ (Catcha Premium / ดูแลผิวหนัง) ใช้เกณฑ์ต่างจากอาบน้ำปกติ ตามเมนู ธ.ค. 2026 */
+const SPECIAL_SIZE_KG = { kitten: 3, m: 5, l: 8 };
 
 export const GROOM_PROGRAMS: GroomProgram[] = [
   {
     id: "bath-dry",
     name: "อาบน้ำ – เป่าขน",
-    breeds: [
-      { breed: "แมวไทย", prices: { kitten: 400, m: 450, l: 550 } },
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 450, m: 500, l: 700 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 550, m: 650, l: 850 } },
-      {
-        breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 650, m: 850, l: 1050 },
-      },
-    ],
-  },
-  {
-    id: "bath-degrease",
-    name: "อาบน้ำ + ขจัดคราบมัน",
     breeds: [
       { breed: "แมวไทย", prices: { kitten: 500, m: 600, l: 700 } },
       { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 600, m: 750, l: 900 } },
@@ -50,30 +47,76 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
     ],
   },
   {
-    id: "premium",
-    name: "Catcha Premium",
+    id: "bath-degrease",
+    name: "อาบน้ำ + ขจัดคราบมัน",
     breeds: [
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 700, m: 900, l: 1100 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 800, m: 1000, l: 1250 } },
+      { breed: "แมวไทย", prices: { kitten: 600, m: 700, l: 800 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 700, m: 850, l: 1000 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 800, m: 950, l: 1150 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 900, m: 1200, l: 1450 },
+        prices: { kitten: 900, m: 1150, l: 1350 },
+      },
+    ],
+  },
+  {
+    id: "premium",
+    name: "Catcha Premium",
+    sizeKg: { ...SPECIAL_SIZE_KG },
+    breeds: [
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 900, m: 1100, l: 1300 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 1000, m: 1200, l: 1450 } },
+      {
+        breed: "แรคดอล/เมนคูน/ขนหนาฟู",
+        prices: { kitten: 1100, m: 1400, l: 1650 },
       },
     ],
   },
   {
     id: "malaseb",
-    name: "ยับยั้งเชื้อรา (แชมพู Malaseb)",
+    name: "ดูแลผิวหนัง (แชมพู Malaseb)",
+    sizeKg: { ...SPECIAL_SIZE_KG },
     breeds: [
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 700, m: 900, l: 1100 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 800, m: 1000, l: 1250 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 800, m: 1000, l: 1200 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 900, m: 1100, l: 1350 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 900, m: 1200, l: 1450 },
+        prices: { kitten: 1000, m: 1300, l: 1550 },
       },
     ],
   },
 ];
+
+/** เกณฑ์น้ำหนักของโปรแกรม (ใส่ค่าปกติให้ถ้าร้านไม่ได้ตั้ง) */
+export function programSizeKg(prog?: Pick<GroomProgram, "sizeKg">): { kitten: number; m: number; l?: number } {
+  const k = prog?.sizeKg;
+  if (k && k.kitten > 0 && k.m > k.kitten) return k;
+  return { ...DEFAULT_SIZE_KG };
+}
+
+function fmtKg(n: number) {
+  return String(n).replace(/\.0+$/, "");
+}
+
+/** ป้ายไซส์ของโปรแกรมนี้ เช่น "ลูกแมว (≤3 กก.)", "M (3–5 กก.)", "L (5–8 กก.)" */
+export function programSizes(prog?: Pick<GroomProgram, "sizeKg">): { id: GroomSize; label: string }[] {
+  if (!prog?.sizeKg) return GROOM_SIZES;
+  const k = programSizeKg(prog);
+  return [
+    { id: "kitten", label: `ลูกแมว (≤${fmtKg(k.kitten)} กก.)` },
+    { id: "m", label: `M (${fmtKg(k.kitten)}–${fmtKg(k.m)} กก.)` },
+    { id: "l", label: k.l && k.l > k.m ? `L (${fmtKg(k.m)}–${fmtKg(k.l)} กก.)` : `L (${fmtKg(k.m)} กก.+)` },
+  ];
+}
+
+/** ไซส์จากน้ำหนักตามเกณฑ์ของโปรแกรม */
+export function sizeFromWeightFor(prog: Pick<GroomProgram, "sizeKg"> | undefined, kg?: number): GroomSize | undefined {
+  if (!kg || kg <= 0) return undefined;
+  const k = programSizeKg(prog);
+  if (kg <= k.kitten) return "kitten";
+  if (kg <= k.m) return "m";
+  return "l";
+}
 
 /**
  * รวม "ค่าเริ่มต้นของระบบ" กับ "ตารางที่ร้านตั้งเองในหลังบ้าน" — ร้านตั้งไว้ (ไม่ว่าง) ใช้ของร้าน
@@ -93,8 +136,8 @@ export function groomProgramName(id?: string, programs: GroomProgram[] = GROOM_P
   return programs.find((p) => p.id === id)?.name || "";
 }
 
-export function groomSizeLabel(size: GroomSize) {
-  return GROOM_SIZES.find((s) => s.id === size)?.label || "";
+export function groomSizeLabel(size: GroomSize, prog?: Pick<GroomProgram, "sizeKg">) {
+  return programSizes(prog).find((s) => s.id === size)?.label || "";
 }
 
 /** ราคาอาบน้ำจาก โปรแกรม+พันธุ์+ไซส์ (0 ถ้าไม่เจอ) */
@@ -133,4 +176,75 @@ export function groomBreedCategoryFor(
   if (furLength === "long") return "แมวพันธุ์ขนยาว";
   if (furLength === "short") return "แมวพันธุ์ขนสั้น";
   return "";
+}
+
+/** รุ่นเมนูปัจจุบัน — config ที่บันทึกพร้อมรุ่นนี้แล้วจะไม่ถูกอัปเกรดซ้ำ */
+export const GROOM_MENU_VERSION = "2026-12";
+
+/**
+ * ราคาเมนูรุ่นก่อน (ต.ค.–ธ.ค. 2026) — ใช้แค่เทียบตอนอัปเกรดค่าที่ร้านบันทึกไว้
+ * ช่องไหนยังเป็นราคาเดิมเป๊ะ (ร้านไม่ได้แก้เอง) → เปลี่ยนเป็นราคาเมนูใหม่ · ช่องที่ร้านแก้เองแล้วคงไว้
+ */
+const LEGACY_PRICES_2026_10: Record<string, Record<string, Record<GroomSize, number>>> = {
+  "bath-dry": {
+    แมวไทย: { kitten: 400, m: 450, l: 550 },
+    แมวพันธุ์ขนสั้น: { kitten: 450, m: 500, l: 700 },
+    แมวพันธุ์ขนยาว: { kitten: 550, m: 650, l: 850 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 650, m: 850, l: 1050 },
+  },
+  "bath-degrease": {
+    แมวไทย: { kitten: 500, m: 600, l: 700 },
+    แมวพันธุ์ขนสั้น: { kitten: 600, m: 750, l: 900 },
+    แมวพันธุ์ขนยาว: { kitten: 700, m: 850, l: 1050 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 800, m: 1050, l: 1250 },
+  },
+  premium: {
+    แมวพันธุ์ขนสั้น: { kitten: 700, m: 900, l: 1100 },
+    แมวพันธุ์ขนยาว: { kitten: 800, m: 1000, l: 1250 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 900, m: 1200, l: 1450 },
+  },
+  malaseb: {
+    แมวพันธุ์ขนสั้น: { kitten: 700, m: 900, l: 1100 },
+    แมวพันธุ์ขนยาว: { kitten: 800, m: 1000, l: 1250 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 900, m: 1200, l: 1450 },
+  },
+};
+const LEGACY_NAMES: Record<string, string> = { malaseb: "ยับยั้งเชื้อรา (แชมพู Malaseb)" };
+
+/**
+ * อัปเกรดตารางราคาที่ร้านบันทึกไว้ (site_config.groomPricePrograms) เป็นเมนูใหม่ ธ.ค. 2026 ตอนอ่าน
+ * — ไม่เขียนลงฐานข้อมูลเอง ร้านกดบันทึกในตั้งค่าเมื่อไหร่ค่าใหม่ก็ถูกเก็บไปเอง
+ * — แตะเฉพาะช่องที่ยังเป็นราคาเดิมของระบบ, ชื่อโปรแกรมที่ยังเป็นชื่อเดิม และเกณฑ์น้ำหนักที่ยังไม่เคยตั้ง
+ */
+export function upgradeLegacyGroomPrograms(stored?: GroomProgram[]): GroomProgram[] | undefined {
+  if (!stored || !Array.isArray(stored) || stored.length === 0) return stored;
+  return stored.map((p) => {
+    const legacy = LEGACY_PRICES_2026_10[p.id];
+    const fresh = GROOM_PROGRAMS.find((x) => x.id === p.id);
+    if (!legacy || !fresh) return p;
+    const breeds = (p.breeds || []).map((b) => {
+      const old = legacy[b.breed];
+      const neu = fresh.breeds.find((x) => x.breed === b.breed)?.prices;
+      if (!old || !neu || !b.prices) return b;
+      const prices = { ...b.prices };
+      (["kitten", "m", "l"] as GroomSize[]).forEach((sz) => {
+        if (prices[sz] === old[sz]) prices[sz] = neu[sz];
+      });
+      return { ...b, prices };
+    });
+    return {
+      ...p,
+      name: LEGACY_NAMES[p.id] && p.name === LEGACY_NAMES[p.id] ? fresh.name : p.name,
+      ...(p.sizeKg === undefined && fresh.sizeKg ? { sizeKg: { ...fresh.sizeKg } } : {}),
+      breeds,
+    };
+  });
+}
+
+/** ราคาต่ำสุดของโปรแกรม (ใช้เป็น "เริ่ม X.-" บนหน้าเว็บ) — ไม่เจอ/ไม่มีราคา = fallback */
+export function programFromPrice(programs: GroomProgram[], id: string, fallback = 0): number {
+  const all = (groomProgram(id, programs)?.breeds || [])
+    .flatMap((b) => Object.values(b.prices || {}))
+    .filter((n): n is number => typeof n === "number" && n > 0);
+  return all.length ? Math.min(...all) : fallback;
 }

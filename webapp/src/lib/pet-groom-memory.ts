@@ -1,6 +1,7 @@
 import {
   GROOM_SIZES,
   groomBreedCategoryFor,
+  sizeFromWeightFor,
   type GroomProgram,
   type GroomSize,
 } from "./grooming-prices";
@@ -96,12 +97,9 @@ export function lastGroomForPet(
   return null;
 }
 
-/** ไซส์จากน้ำหนัก — ตรงกับเกณฑ์ใน GROOM_SIZES (≤2 / 2–6 / 6+ กก.) */
-function sizeFromWeight(kg?: number): GroomSize | undefined {
-  if (!kg || kg <= 0) return undefined;
-  if (kg <= 2) return "kitten";
-  if (kg < 6) return "m";
-  return "l";
+/** ไซส์จากน้ำหนัก — ตามเกณฑ์ของโปรแกรมนั้น (ไม่ตั้ง = ≤2 / 2–6 / 6+ กก.) */
+function sizeFromWeight(kg?: number, prog?: GroomProgram): GroomSize | undefined {
+  return sizeFromWeightFor(prog, kg);
 }
 
 /** แถวขน/พันธุ์ในโปรแกรมที่ตรงกับการ์ดน้อง — ใช้กติกาเดียวกับหน้าคิดเงิน (groomBreedCategoryFor) */
@@ -146,14 +144,16 @@ export function groomPrefillForPet(opts: {
     const size =
       last.size ||
       GROOM_SIZES.find((s) => s.label === last.sizeLabel)?.id ||
-      sizeFromWeight(opts.pet.weightKg);
+      // ป้ายไซส์ของโปรแกรมที่ตั้งเกณฑ์น้ำหนักเอง เช่น "ลูกแมว (≤3 กก.)" — ดูจากคำขึ้นต้น
+      (/^ลูกแมว/.test(last.sizeLabel) ? "kitten" : /^M\b/.test(last.sizeLabel) ? "m" : /^L\b/.test(last.sizeLabel) ? "l" : undefined) ||
+      sizeFromWeight(opts.pet.weightKg, prog);
     if (breed || size) {
       return { program: progId, breed, size, source: "last", last };
     }
   }
   const prog = programs.find((p) => p.id === opts.currentProgram);
   const breed = prog ? breedRowForPet(prog, opts.pet) : undefined;
-  const size = sizeFromWeight(opts.pet.weightKg);
+  const size = sizeFromWeight(opts.pet.weightKg, prog);
   if (!breed && !size) return null;
   return { breed, size, source: "card" };
 }

@@ -12,6 +12,7 @@ function softenFollowUp(stored: Partial<SiteConfig>): Partial<SiteConfig> {
 import type { SiteConfig } from "./config-types";
 import { getSupabase } from "./supabase/server";
 import { upgradeLegacyPointsRewards } from "./points-reward";
+import { upgradeLegacyGroomPrograms, GROOM_MENU_VERSION } from "./grooming-prices";
 import { shortenPrestayMessages, shortenCardTexts } from "./messages";
 import { uploadDataUrlToStorage } from "./supabase/storage";
 import { createHash } from "crypto";
@@ -118,6 +119,22 @@ export async function getSiteConfig(): Promise<SiteConfig> {
           : {}),
         ...(softened.cards ? { cards: shortenCardTexts(softened.cards) } : {}),
         pointsRewards: upgradeLegacyPointsRewards(softened.pointsRewards),
+        // เมนูอาบน้ำใหม่ ธ.ค. 2026: ช่องราคาที่ยังเป็นราคาเดิมของระบบ → ราคาใหม่ (ครั้งเดียว ร้านบันทึกเมื่อไหร่ก็จำรุ่นไว้)
+        ...(softened.groomMenuVersion !== GROOM_MENU_VERSION
+          ? {
+              groomPricePrograms: upgradeLegacyGroomPrograms(softened.groomPricePrograms),
+              // ข้อมูลร้านของ AI ตอบแชท ที่ยังมีราคาเริ่มต้นเดิม → ราคาเริ่มต้นใหม่ (ส่วนอื่นที่ร้านเขียนเองคงไว้)
+              ...(softened.aiChat?.facts?.includes("อาบน้ำเริ่มต้น 400 บาท")
+                ? {
+                    aiChat: {
+                      ...softened.aiChat,
+                      facts: softened.aiChat.facts.replace("อาบน้ำเริ่มต้น 400 บาท", "อาบน้ำเริ่มต้น 500 บาท"),
+                    },
+                  }
+                : {}),
+              groomMenuVersion: GROOM_MENU_VERSION,
+            }
+          : {}),
         updatedAt: data.updated_at || defaults.updatedAt,
       });
     }
