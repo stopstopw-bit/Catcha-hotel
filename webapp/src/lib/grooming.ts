@@ -82,7 +82,7 @@ export const GROOM_MENUS = {
       },
       {
         id: "malaseb",
-        name: { th: "ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)", en: "Skin & Anti-Fungal Care (Malaseb)" },
+        name: { th: "ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)", en: "Skin Care & Anti-Fungal (Malaseb)" },
         features: {
           th: ["ดูแลผิวหนังที่มีความเสี่ยงต่อเชื้อรา", "ประเมินก่อนบริการ", "หากมีโรคผิวหนัง ควรปรึกษาสัตวแพทย์ก่อน"],
           en: ["For skin at risk of fungal infection", "Assessed before service", "Please consult a vet first for skin conditions"],
