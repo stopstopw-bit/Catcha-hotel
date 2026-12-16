@@ -196,7 +196,7 @@ export default async function EnglishPage() {
         No haircuts/shaving. A 200 THB deposit holds your booking.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <EnPoster src="/catalog/en/grooming-menu.jpg" alt="Catcha Grooming menu: bath and blow-dry, degreasing bath, Catcha Premium and Anti-Fungal Care (Malaseb) programs, prices by cat type and size" />
+        <EnPoster src="/catalog/en/grooming-menu.jpg" alt="Catcha Grooming menu: bath and blow-dry, degreasing bath, Catcha Premium and Skin Care & Anti-Fungal (Malaseb) programs, prices by cat type and size" />
         <EnPoster src="/catalog/en/before-grooming.jpg" alt="Important information before grooming: withhold food 2–3 hours, tell us about medical conditions, bring your cat in a carrier" />
       </div>
 
