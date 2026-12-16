@@ -28,8 +28,11 @@ import {
   groomSizeLabel,
   resolveGroomPrograms,
   groomProgramName,
+  groomProgramsForDate,
+  bangkokDateOf,
   type GroomSize,
   type GroomProgram,
+  type GroomPriceChange,
 } from "@/lib/grooming-prices";
 import { priceSignature, findLastPrice } from "@/lib/special-price";
 import { groomPrefillForPet, itemIsForPet, lastGroomForPet, type PetCard } from "@/lib/pet-groom-memory";
@@ -418,8 +421,8 @@ function computeLineBase(
 }
 
 /** ราคากลางของร้านสำหรับรายการนี้ — ไว้เทียบว่าราคาที่คิดอยู่ "พิเศษ" จริงไหม */
-function standardUnitPrice(it: Item): number {
-  if (it.kind === "grooming") return groomPrice(it.program, it.breed, it.size);
+function standardUnitPrice(it: Item, programs: GroomProgram[] = GROOM_PROGRAMS): number {
+  if (it.kind === "grooming") return groomPrice(it.program, it.breed, it.size, programs);
   if (it.kind === "room") return it.roomPrice || 0;
   if (it.kind === "freebie") return 0;
   return it.amount || 0;
@@ -651,6 +654,10 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
   const [billMonth, setBillMonth] = useState("");
   // ตารางราคาโปรแกรมอาบน้ำ — ค่าเริ่มต้นของระบบ จนกว่า config จะโหลดเสร็จ (มีโปรแกรมที่ร้านเพิ่มเองด้วย)
   const [groomPrograms, setGroomPrograms] = useState<GroomProgram[]>(GROOM_PROGRAMS);
+  // ราคาเดิมสำหรับคิวที่จองก่อนเปลี่ยนราคา (ตั้งใน ตั้งค่า › โปรแกรมอาบน้ำ)
+  const [priceChange, setPriceChange] = useState<GroomPriceChange | undefined>(undefined);
+  // พนักงานสลับเองว่าบิลนี้ใช้ราคาเดิม/ราคาใหม่ (null = ระบบเลือกจากวันที่จองคิว)
+  const [oldPriceManual, setOldPriceManual] = useState<boolean | null>(null);
   const [items, setItems] = useState<Item[]>([newGrooming()]);
   // ส่วนลดกรอกได้ทั้งบาทและเปอร์เซ็นต์ — ร้านคิดโปรเป็น % บ่อย จะได้ไม่ต้องกดเครื่องคิดเลขเอง
   const [discountMode, setDiscountMode] = useState<"baht" | "percent">("baht");
@@ -717,6 +724,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
     }));
     setRooms([...nightly, ...daily]);
     setGroomPrograms(resolveGroomPrograms(config?.groomPricePrograms));
+    setPriceChange(config?.groomPriceChange);
     if (config?.payment) setPay(config.payment);
     setPointRewards(
       config && isFeatureOn(config, "points")
@@ -844,12 +852,33 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
       if (aDue !== bDue) return aDue ? -1 : 1;
       return aDue ? kb.localeCompare(ka) : ka.localeCompare(kb);
     });
+  // วันที่จองคิวของบิลนี้ — คิวที่จองถึงวันตัดราคาใช้ราคาเดิม (นัดที่ผูกบิล > บิลที่กำลังแก้ > วันนี้)
+  const priceChangeOn = !!(priceChange?.until && priceChange.programs?.length);
+  const billBookedDate = (() => {
+    const ids = [...billBookingIds, ...(bookingId ? [bookingId] : [])];
+    const dates = ids
+      .map((id) => bangkokDateOf(bookings.find((b) => b.id === id)?.createdAt))
+      .filter(Boolean)
+      .sort();
+    if (dates.length) return dates[0];
+    if (editingId) {
+      const inv = invoices.find((i) => i.id === editingId);
+      const bk = inv?.bookingId ? bookings.find((b) => b.id === inv.bookingId) : undefined;
+      return bangkokDateOf(bk?.createdAt || inv?.createdAt) || bangkokToday();
+    }
+    return bangkokToday();
+  })();
+  const autoOldPrice = priceChangeOn && billBookedDate <= (priceChange?.until || "");
+  const useOldPrice = priceChangeOn && (oldPriceManual ?? autoOldPrice);
+  const billPrograms = useOldPrice
+    ? groomProgramsForDate(groomPrograms, priceChange, "0000-00-00")
+    : groomPrograms;
   // โปรลดเฉพาะรายการ / แถมคืนฟรี = โปรในรายการโปรที่มี billRule — ลดทีละรายการ ไม่ลดทั้งบิล
   const linePromo = lineFromEdit ? undefined : promoAsLinePromo(promos.find((p) => p.id === promoId));
   // โปรที่ตั้งขั้นต่ำไว้ (เช่น พัก 30 คืนขึ้นไป) ลดให้เฉพาะบิลที่พักถึง
   const linePromoOk = linePromoQualifies(items, linePromo);
   const lines = items.map((it) =>
-    computeLine(withLinePromo(it, linePromoOk ? linePromo : undefined), groomPrograms)
+    computeLine(withLinePromo(it, linePromoOk ? linePromo : undefined), billPrograms)
   );
   /** ยอดที่โปรลดเฉพาะรายการลดให้ในบิลนี้ (ไม่นับรายการที่ใส่ส่วนลดเองไว้) */
   const linePromoOff = lines.reduce(
@@ -1395,7 +1424,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
   const setUnitPrice = (idx: number, n: number) => {
     const it = items[idx];
     if (!it) return;
-    const std = standardUnitPrice(it);
+    const std = standardUnitPrice(it, billPrograms);
     if (it.kind === "service" || it.kind === "custom" || it.kind === "package" || it.kind === "product") {
       // สามอย่างนี้ราคาอยู่ในช่อง amount อยู่แล้ว แก้ตรงนั้นตรงไปตรงมากว่า
       updateItem(idx, { amount: n, priceOverride: undefined });
@@ -1453,6 +1482,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
 
   const resetForm = () => {
     setItems([newGrooming(groomPrograms)]);
+    setOldPriceManual(null);
     // คูปองที่ติ๊กไว้ถูกใช้ไปกับบิลที่เพิ่งบันทึกแล้ว — ต้องล้าง + โหลดกระเป๋าใหม่
     // เมื่อก่อนค้างอยู่ เปิดแก้บิลของลูกค้าคนเดิมต่อ คูปองที่ใช้แล้วยังติ๊กอยู่ → "แก้ไขไม่สำเร็จ"
     setCouponIds([]);
@@ -1610,6 +1640,14 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
     // และโหลดกระเป๋าใหม่ (ลูกค้าคนเดิม useEffect ไม่วิ่งซ้ำ คูปองที่ใช้แล้วเลยค้างในรายการ)
     setCouponIds([]);
     setWalletReload((n) => n + 1);
+    setOldPriceManual(null);
+    // ราคากลางของบิลนี้ตามวันที่จองคิว (คิวเก่าก่อนเปลี่ยนราคา = ราคาเดิม) — ไว้เทียบว่าราคาในบิลเป็นราคาพิเศษไหม
+    const invBk = inv.bookingId ? bookings.find((b) => b.id === inv.bookingId) : undefined;
+    const invPrograms = groomProgramsForDate(
+      groomPrograms,
+      priceChange,
+      bangkokDateOf(invBk?.createdAt || inv.createdAt) || bangkokToday()
+    );
     // โหลดรายการเป็นแบบ "พิมพ์เอง" (แก้ยอด/ชื่อได้) — เก็บของแถมฟรีด้วย
     setItems(
       (inv.items || []).map((raw) => {
@@ -1684,7 +1722,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
           const breed = prog.breeds.some((b) => b.breed === it.breed) ? it.breed! : prog.breeds[0].breed;
           const size = (["kitten", "m", "l"].includes(it.size || "") ? it.size : "m") as GroomSize;
           const unit = it.unitAmount ?? Math.round(it.amount / qty);
-          const std = groomPrice(prog.id, breed, size, groomPrograms);
+          const std = groomPrice(prog.id, breed, size, invPrograms);
           return {
             ...newGrooming(groomPrograms),
             kind: "grooming" as const,
@@ -2597,11 +2635,36 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
         {/* ── รายการ ── */}
         <section>
           <SectionLabel>Items · รายการ</SectionLabel>
+          {priceChangeOn && items.some((it) => it.kind === "grooming") && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-catcha-sm bg-paper px-3 py-2 text-[11px] text-brown-soft">
+              <span className="font-bold text-brown">ราคาอาบน้ำ:</span>
+              {[
+                { old: true, label: `ราคาเดิม (คิวที่ลงถึง ${priceChange?.until})` },
+                { old: false, label: "ราคาใหม่" },
+              ].map((o) => (
+                <button
+                  key={String(o.old)}
+                  type="button"
+                  onClick={() => setOldPriceManual(o.old === autoOldPrice ? null : o.old)}
+                  className={`min-h-[32px] rounded-full px-3 py-1 font-bold ${
+                    useOldPrice === o.old ? "bg-catcha-chocolate text-card" : "bg-card text-brown-soft"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+              <span className="basis-full text-[10px] text-brown-faint">
+                {oldPriceManual === null
+                  ? `ระบบเลือกให้จากวันที่ลงคิว (${billBookedDate})`
+                  : "เลือกเอง"}
+              </span>
+            </div>
+          )}
           <div className="space-y-3">
             {items.map((item, i) => {
-              const line = computeLine(item, groomPrograms);
+              const line = computeLine(item, billPrograms);
               const prog = groomProgram(item.program, groomPrograms);
-              const stdUnit = standardUnitPrice(item);
+              const stdUnit = standardUnitPrice(item, billPrograms);
               const isSpecial =
                 item.priceOverride !== undefined && item.priceOverride !== stdUnit;
               const sig = priceSignature(line.label);

@@ -67,8 +67,8 @@ export const GROOM_MENUS = {
     id: "advance",
     title: { th: "โปรแกรมดูแลพิเศษ", en: "Special care programs" },
     subtitle: {
-      th: "Catcha Premium หรือ ดูแลผิวหนัง (แชมพู Malaseb) · ลูกแมว ≤3 กก. · M 3–5 กก. · L 5–8 กก.",
-      en: "Catcha Premium or Skin care (Malaseb shampoo) · Kitten ≤3 kg · M 3–5 kg · L 5–8 kg",
+      th: "Catcha Premium หรือ ดูแลผิวหนัง (แชมพู Malaseb)",
+      en: "Catcha Premium or Anti-Fungal Care (Malaseb)",
     },
     poster: "",
     variants: [
@@ -82,7 +82,7 @@ export const GROOM_MENUS = {
       },
       {
         id: "malaseb",
-        name: { th: "ดูแลผิวหนัง (แชมพู Malaseb)", en: "Skin care (Malaseb shampoo)" },
+        name: { th: "ดูแลผิวหนัง (แชมพู Malaseb)", en: "Anti-Fungal Care (Malaseb)" },
         features: {
           th: ["ดูแลผิวหนังที่มีความเสี่ยงต่อเชื้อรา", "ประเมินก่อนบริการ", "หากมีโรคผิวหนัง ควรปรึกษาสัตวแพทย์ก่อน"],
           en: ["For skin at risk of fungal infection", "Assessed before service", "Please consult a vet first for skin conditions"],
@@ -114,14 +114,14 @@ export const GROOM_MENUS = {
 
 export const GROOM_SPECIALS = {
   th: [
-    { name: "แก้ขนพันกัน", price: "100–500" },
-    { name: "ขจัดคราบเฉพาะจุด", price: "200–500" },
-    { name: "Catcha Premium ทรีตเมนต์บำรุงขน", price: "360" },
+    { name: "สางขนพัน / สังกะตัง", price: "100–500" },
+    { name: "ขจัดคราบเหลืองเฉพาะจุด", price: "200–500" },
+    { name: "หยดยาป้องกันปรสิต", price: "360" },
   ],
   en: [
-    { name: "Detangling matted fur", price: "100–500" },
-    { name: "Deep stain removal (spot)", price: "200–500" },
-    { name: "Catcha Premium coat treatment", price: "360" },
+    { name: "Detangling & mat removal", price: "100–500" },
+    { name: "Targeted yellow stain removal", price: "200–500" },
+    { name: "Flea & tick prevention (spot-on)", price: "360" },
   ],
 } as const;
 

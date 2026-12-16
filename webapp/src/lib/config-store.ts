@@ -12,7 +12,7 @@ function softenFollowUp(stored: Partial<SiteConfig>): Partial<SiteConfig> {
 import type { SiteConfig } from "./config-types";
 import { getSupabase } from "./supabase/server";
 import { upgradeLegacyPointsRewards } from "./points-reward";
-import { upgradeLegacyGroomPrograms, GROOM_MENU_VERSION } from "./grooming-prices";
+import { upgradeLegacyGroomPrograms, legacyGroomPrograms, GROOM_MENU_VERSION } from "./grooming-prices";
 import { shortenPrestayMessages, shortenCardTexts } from "./messages";
 import { uploadDataUrlToStorage } from "./supabase/storage";
 import { createHash } from "crypto";
@@ -119,6 +119,15 @@ export async function getSiteConfig(): Promise<SiteConfig> {
           : {}),
         ...(softened.cards ? { cards: shortenCardTexts(softened.cards) } : {}),
         pointsRewards: upgradeLegacyPointsRewards(softened.pointsRewards),
+        // เจ้าของสั่ง 2026-12-16: คิวที่จองถึงวันที่ 16 ธ.ค. 2026 ยังใช้ราคาเดิม
+        // (ร้านยกเลิก = เก็บเป็น until ว่าง ไม่ใช่ลบทิ้ง จะได้ไม่เด้งกลับมา)
+        groomPriceChange: softened.groomPriceChange ?? {
+          until: "2026-12-16",
+          programs:
+            !softened.groomMenuVersion && softened.groomPricePrograms?.length
+              ? softened.groomPricePrograms
+              : legacyGroomPrograms(),
+        },
         // เมนูอาบน้ำใหม่ ธ.ค. 2026: ช่องราคาที่ยังเป็นราคาเดิมของระบบ → ราคาใหม่ (ครั้งเดียว ร้านบันทึกเมื่อไหร่ก็จำรุ่นไว้)
         ...(softened.groomMenuVersion !== GROOM_MENU_VERSION
           ? {

@@ -71,7 +71,7 @@ const FAQS = [
   },
   {
     q: "Do you offer grooming?",
-    a: "We offer private cat baths and blow-dry (from 500 THB), degreasing baths, Malaseb skin-care baths and the Catcha Premium coat treatment. We do not offer haircuts/shaving.",
+    a: "We offer private cat baths and blow-dry (from 500 THB), degreasing baths, anti-fungal Malaseb baths and the Catcha Premium coat treatment. We do not offer haircuts/shaving.",
   },
   {
     q: "How do I book?",
@@ -192,11 +192,11 @@ export default async function EnglishPage() {
       <h2 className="mt-10 text-lg font-extrabold text-catcha-chocolate">Cat grooming</h2>
       <p className="mt-2 text-sm leading-relaxed text-brown-soft">
         Private bath and blow-dry from {bathFrom} THB, one household at a time. Nail trim and ear cleaning
-        included. Degreasing bath, Malaseb skin-care bath and Catcha Premium coat care are also available.
+        included. Degreasing bath, anti-fungal Malaseb bath and Catcha Premium coat care are also available.
         No haircuts/shaving. A 200 THB deposit holds your booking.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <EnPoster src="/catalog/en/grooming-menu.jpg" alt="Catcha Grooming menu: bath and blow-dry, degreasing bath, Catcha Premium and Malaseb skin-care programs, prices by cat type and size" />
+        <EnPoster src="/catalog/en/grooming-menu.jpg" alt="Catcha Grooming menu: bath and blow-dry, degreasing bath, Catcha Premium and Anti-Fungal Care (Malaseb) programs, prices by cat type and size" />
         <EnPoster src="/catalog/en/before-grooming.jpg" alt="Important information before grooming: withhold food 2–3 hours, tell us about medical conditions, bring your cat in a carrier" />
       </div>
 

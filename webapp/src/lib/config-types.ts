@@ -288,6 +288,8 @@ export type SiteConfig = {
   groomPricePrograms?: GroomProgram[];
   /** รุ่นเมนูอาบน้ำที่ค่าที่บันทึกไว้อัปเกรดแล้ว (เช่น "2026-12") — กันอัปเกรดซ้ำทับราคาที่ร้านตั้งเอง */
   groomMenuVersion?: string;
+  /** ราคาเดิมที่ยังใช้กับคิวที่จองถึงวันที่ until (เปลี่ยนราคาแล้วคิวเก่ายังได้ราคาเดิม) */
+  groomPriceChange?: import("./grooming-prices").GroomPriceChange;
   /** เนื้อหาหน้ากฎระเบียบการฝาก (ฝั่งลูกค้า) — ไม่ตั้ง = ยังไม่มีหน้านี้ */
   boardingRules?: BoardingRuleBlock[];
   /** เนื้อหาเสริมท้ายหน้าห้องพัก — ทั้งหน้า SEO (/cat-hotel) และหน้าห้องพักในแอปลูกค้า */

@@ -1052,6 +1052,24 @@ function GroomProgramsTab({
   const updateProgram = (idx: number, patch: Partial<GroomProgram>) =>
     setPrograms((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
 
+  // ราคาเดิมสำหรับคิวที่ลงไว้ก่อนเปลี่ยนราคา — วันที่ลงคิวถึงวันไหนยังได้ราคาเดิม
+  const [oldUntil, setOldUntil] = useState(config.groomPriceChange?.until || "");
+  const [keepOldForBooked, setKeepOldForBooked] = useState(false);
+  useEffect(() => setOldUntil(config.groomPriceChange?.until || ""), [config.groomPriceChange]);
+  const hasOld = !!config.groomPriceChange?.programs?.length;
+
+  const saveAll = () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+    const groomPriceChange = keepOldForBooked
+      ? // เปลี่ยนราคาครั้งนี้: ราคาที่ใช้อยู่ตอนนี้ = ราคาเดิมของคิวที่ลงถึงวันนี้
+        { until: today, programs: resolveGroomPrograms(config.groomPricePrograms) }
+      : hasOld
+        ? { until: oldUntil, programs: config.groomPriceChange!.programs }
+        : config.groomPriceChange;
+    onSave({ groomPricePrograms: programs, ...(groomPriceChange ? { groomPriceChange } : {}) });
+    setKeepOldForBooked(false);
+  };
+
   const addProgram = () => {
     setPrograms((prev) => [
       ...prev,
@@ -1106,6 +1124,44 @@ function GroomProgramsTab({
       <p className="text-[11px] text-brown-faint">
         ตารางราคาที่ใช้ตอนคิดเงินและตอนลูกค้าเลือกโปรแกรมตอนจอง — เพิ่ม/ลบโปรแกรมหรือแถวพันธุ์ได้เอง
       </p>
+      <div className="rounded-catcha border border-catcha-line bg-card p-4">
+        <p className="text-sm font-extrabold text-catcha-chocolate">ราคาเดิมสำหรับคิวที่ลงไว้แล้ว</p>
+        {hasOld && oldUntil ? (
+          <>
+            <p className="mt-1 text-[11px] text-brown-soft">
+              คิวที่ลงไว้ถึงวันที่นี้ คิดเงินด้วยราคาเดิม (มาอาบทีหลังก็ได้ราคาเดิม) · ลงคิวหลังจากนั้นใช้ราคาในตารางด้านล่าง
+              · ตอนออกบิลสลับราคาเดิม/ใหม่เองได้
+            </p>
+            <label className="mt-2 block text-[11px] font-bold text-brown-soft">
+              ลงคิวถึงวันที่
+              <input
+                type="date"
+                value={oldUntil}
+                onChange={(e) => setOldUntil(e.target.value)}
+                className="mt-1 w-full rounded-catcha-sm border border-catcha-line bg-paper px-2.5 py-2 text-sm"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setOldUntil("")}
+              className="mt-2 text-[11px] font-bold text-wait"
+            >
+              เลิกใช้ราคาเดิม (ทุกคิวใช้ราคาใหม่)
+            </button>
+          </>
+        ) : (
+          <p className="mt-1 text-[11px] text-brown-soft">ตอนนี้ทุกคิวใช้ราคาในตารางด้านล่าง</p>
+        )}
+        <label className="mt-3 flex items-start gap-2 text-[11px] font-bold text-brown">
+          <input
+            type="checkbox"
+            checked={keepOldForBooked}
+            onChange={(e) => setKeepOldForBooked(e.target.checked)}
+            className="mt-0.5 h-4 w-4"
+          />
+          กำลังขึ้นราคา: ให้คิวที่ลงไว้ถึงวันนี้ยังใช้ราคาปัจจุบัน (ก่อนแก้) — ติ๊กแล้วกดบันทึกด้านล่าง
+        </label>
+      </div>
       {programs.map((prog, progIdx) => (
         <div key={prog.id} className="rounded-catcha border border-catcha-line bg-card p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -1222,7 +1278,7 @@ function GroomProgramsTab({
       <button
         type="button"
         disabled={saving}
-        onClick={() => onSave({ groomPricePrograms: programs })}
+        onClick={saveAll}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-catcha-chocolate text-sm font-extrabold text-card shadow-catcha-sm disabled:opacity-50"
       >
         <Icon name="check" size={18} strokeWidth={2.2} />
