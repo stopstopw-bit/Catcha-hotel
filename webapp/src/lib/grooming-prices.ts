@@ -248,3 +248,41 @@ export function programFromPrice(programs: GroomProgram[], id: string, fallback 
     .filter((n): n is number => typeof n === "number" && n > 0);
   return all.length ? Math.min(...all) : fallback;
 }
+
+/**
+ * ราคาเดิมที่ยังใช้กับคิวที่จองไว้ก่อนเปลี่ยนราคา (ร้านตั้ง/แก้/ยกเลิกเองได้ใน ตั้งค่า › โปรแกรมอาบน้ำ)
+ * until = วันที่ (YYYY-MM-DD เวลาไทย) — คิวที่จองถึงวันนี้ใช้ programs ชุดนี้ · จองหลังจากนั้นใช้ราคาปัจจุบัน
+ */
+export type GroomPriceChange = { until: string; programs: GroomProgram[] };
+
+/** ตารางราคาเมนูรุ่นก่อน (ใช้เป็นราคาเดิมตอนอัปเกรด ถ้าร้านไม่เคยบันทึกตารางเอง) */
+export function legacyGroomPrograms(): GroomProgram[] {
+  return GROOM_PROGRAMS.map((p) => ({
+    id: p.id,
+    name: LEGACY_NAMES[p.id] || p.name,
+    breeds: p.breeds.map((b) => ({
+      breed: b.breed,
+      prices: { ...(LEGACY_PRICES_2026_10[p.id]?.[b.breed] || b.prices) },
+    })),
+  }));
+}
+
+/** วันที่ตามเวลาไทยจาก ISO timestamp ("" ถ้าอ่านไม่ได้) */
+export function bangkokDateOf(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** ตารางราคาที่ใช้คิดเงินคิวที่จองวันที่ bookedDate — ถึงวันตัดใช้ราคาเดิม หลังจากนั้นใช้ราคาปัจจุบัน */
+export function groomProgramsForDate(
+  current: GroomProgram[],
+  change: GroomPriceChange | undefined,
+  bookedDate: string
+): GroomProgram[] {
+  if (!change?.until || !change.programs?.length || !bookedDate) return current;
+  if (bookedDate > change.until) return current;
+  // โปรแกรมที่ไม่มีในราคาเดิม (เพิ่มใหม่ทีหลัง) ใช้ราคาปัจจุบัน
+  return current.map((p) => change.programs.find((o) => o.id === p.id) ? { ...p, breeds: change.programs.find((o) => o.id === p.id)!.breeds } : p);
+}
