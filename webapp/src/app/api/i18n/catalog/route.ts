@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCatalogEn, listCatalogEn, saveCatalogEn } from "@/lib/catalog-en";
+import { addNameVariants } from "@/lib/names-en";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     if (!(await isAdmin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     return NextResponse.json({ entries: await listCatalogEn() });
   }
-  const map = await getCatalogEn();
+  const map = addNameVariants(await getCatalogEn());
   return NextResponse.json({ map }, { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } });
 }
 

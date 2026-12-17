@@ -14,6 +14,7 @@
  */
 import { aiProvider, generateAiText } from "./ai-text";
 import { cardTextToEnglish } from "./card-en";
+import { withEnNames } from "./names-en";
 import { enPosterUrl } from "./en-posters";
 
 export type CardLang = "th" | "en";
@@ -208,16 +209,31 @@ export async function translateMessagesInfo<T>(
   timeoutMs?: number
 ): Promise<{ messages: T[]; total: number; translated: number }> {
   const copy = JSON.parse(JSON.stringify(messages)) as T[];
+  // 0) ชื่อโปร/คอร์สที่ร้านตั้งชื่ออังกฤษไว้ (หรือระบบแปลจำไว้แล้ว) — ใส่ชื่ออังกฤษก่อน ไม่ต้องรอ AI
+  let names: Record<string, string> = {};
+  try {
+    const { catalogEnStored } = await import("./catalog-en");
+    names = await catalogEnStored();
+  } catch {
+    names = {};
+  }
   // 1) ฉบับอังกฤษตายตัว (lib/card-en.ts) — ทันที ไม่ต้องรอ AI
   const fixed = new Map<string, { text: string; done: boolean }>();
   walk(copy, (_h, _k, v) => {
-    if (!fixed.has(v)) fixed.set(v, cardTextToEnglish(v));
+    if (!fixed.has(v)) fixed.set(v, cardTextToEnglish(withEnNames(v, names)));
   });
   if (fixed.size === 0) return { messages: copy, total: 0, translated: 0 };
   // 2) เหลือไทย (ข้อความที่ร้านพิมพ์เอง เช่น ชื่อโปร) — ให้ AI แปลเฉพาะส่วนนั้น
   const rest = [...fixed].filter(([, r]) => !r.done).map(([s]) => s);
+  // ส่งให้ AI เป็นข้อความที่ใส่ชื่ออังกฤษแล้ว (ชื่อจะได้ไม่ถูกแปลใหม่เป็นอย่างอื่น)
+  const pre = new Map(rest.map((s) => [s, withEnNames(s, names)]));
   // รอ AI ไม่นาน — ช้าเกินก็ส่งฉบับตายตัว (ส่วนที่ร้านพิมพ์เองคงไทย)
-  const ai = rest.length ? await translateStrings(rest, timeoutMs ?? 10_000) : new Map<string, string>();
+  const aiPre = rest.length ? await translateStrings([...pre.values()], timeoutMs ?? 10_000) : new Map<string, string>();
+  const ai = new Map<string, string>();
+  for (const [s, p] of pre) {
+    const v = aiPre.get(p);
+    if (v !== undefined) ai.set(s, v);
+  }
   let total = 0;
   let translated = 0;
   walk(copy, (h, k, v) => {

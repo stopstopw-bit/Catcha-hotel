@@ -7,6 +7,7 @@ import { getSiteConfig, updateSiteConfig } from "./config-store";
 import { listPackageOffers } from "./package-shop-store";
 import { listPromos } from "./promos-store";
 import { translateStrings } from "./line-i18n";
+import { addNameVariants } from "./names-en";
 
 const THAI = /[ก-ฺเ-๛]/;
 
@@ -39,6 +40,35 @@ async function catalogTexts(): Promise<{ text: string; kind: string; presetEn?: 
   return out.filter((x) => (seen.has(x.text) ? false : (seen.add(x.text), true)));
 }
 
+/**
+ * ลำดับที่ใช้: ร้านแก้เอง (manual) > ชื่ออังกฤษที่กรอกในฟอร์มโปร > ที่ระบบแปลอัตโนมัติไว้
+ * (ร้านกรอกชื่ออังกฤษทีหลัง ต้องชนะคำแปลอัตโนมัติที่เคยจำไว้)
+ */
+function pickEn(stored: { en: string; manual?: boolean } | undefined, presetEn?: string) {
+  if (stored?.en && stored.manual) return stored.en;
+  if (presetEn) return presetEn;
+  return stored?.en || "";
+}
+
+/**
+ * แผนที่ ไทย→อังกฤษ จากที่จำไว้แล้วเท่านั้น (ไม่เรียก AI — เร็ว ใช้ตอนส่งการ์ด LINE / ทำเอกสาร)
+ * รวมคีย์แบบไม่มีวงเล็บ (ชื่อโปรในบรรทัดบิล) ด้วย
+ */
+export async function catalogEnStored(): Promise<Record<string, string>> {
+  try {
+    const [cfg, texts] = await Promise.all([getSiteConfig(), catalogTexts()]);
+    const stored = cfg.textEn || {};
+    const map: Record<string, string> = {};
+    for (const t of texts) {
+      const en = pickEn(stored[t.text], t.presetEn);
+      if (en) map[t.text] = en;
+    }
+    return addNameVariants(map);
+  } catch {
+    return {};
+  }
+}
+
 let running: Promise<Record<string, string>> | null = null;
 
 /** แผนที่ ไทย→อังกฤษ ของทุกข้อความในแคตตาล็อก (แปลที่ยังขาดให้ แล้วจำไว้) */
@@ -51,9 +81,8 @@ export async function getCatalogEn(): Promise<Record<string, string>> {
     const add: Record<string, { en: string; manual?: boolean }> = {};
     const missing: string[] = [];
     for (const t of texts) {
-      const s = stored[t.text];
-      if (s?.en) map[t.text] = s.en;
-      else if (t.presetEn) map[t.text] = t.presetEn;
+      const en = pickEn(stored[t.text], t.presetEn);
+      if (en) map[t.text] = en;
       else missing.push(t.text);
     }
     if (missing.length) {
