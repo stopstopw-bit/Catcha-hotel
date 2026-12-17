@@ -27,9 +27,11 @@ export type PublicOfferItem = {
 function PriceTag({
   item,
   size,
+  en,
 }: {
   item: PublicOfferItem;
   size: "sm" | "lg";
+  en?: boolean;
 }) {
   if (typeof item.price !== "number") return <span />;
   const from = (item.options?.length || 0) > 1;
@@ -38,10 +40,10 @@ function PriceTag({
       className={`${size === "lg" ? "text-xl" : "text-lg"} font-extrabold leading-none text-latte-deep`}
     >
       {from && (
-        <span className="text-xs font-bold text-brown-faint">เริ่ม </span>
+        <span className="text-xs font-bold text-brown-faint">{en ? "from " : "เริ่ม "}</span>
       )}
       {item.price.toLocaleString()}
-      <span className="text-xs font-bold text-brown-faint"> บาท</span>
+      <span className="text-xs font-bold text-brown-faint">{en ? " THB" : " บาท"}</span>
     </p>
   );
 }
@@ -82,9 +84,11 @@ function hasMore(item: PublicOfferItem) {
 function OfferCard({
   item,
   onOpen,
+  en,
 }: {
   item: PublicOfferItem;
   onOpen: () => void;
+  en?: boolean;
 }) {
   const more = hasMore(item);
   return (
@@ -146,10 +150,10 @@ function OfferCard({
         )}
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-          <PriceTag item={item} size="sm" />
+          <PriceTag item={item} size="sm" en={en} />
           {more && (
             <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-latte/20 px-3 py-1.5 text-[11px] font-extrabold text-catcha-chocolate">
-              ดูรายละเอียด
+              {en ? "Details" : "ดูรายละเอียด"}
               <Icon name="chevron" size={12} />
             </span>
           )}
@@ -163,10 +167,12 @@ function DetailSheet({
   item,
   lineUrl,
   onClose,
+  en,
 }: {
   item: PublicOfferItem;
   lineUrl: string;
   onClose: () => void;
+  en?: boolean;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -198,7 +204,7 @@ function DetailSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="ปิด"
+            aria-label={en ? "Close" : "ปิด"}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-paper text-catcha-chocolate"
           >
             <Icon name="x" size={16} />
@@ -240,7 +246,7 @@ function DetailSheet({
             {item.options && item.options.length > 1 && (
               <div className="mt-4 overflow-hidden rounded-catcha-sm border border-catcha-line">
                 <p className="bg-paper px-3 py-2 text-[11px] font-extrabold uppercase tracking-wide text-brown-soft">
-                  ราคาแต่ละห้อง
+                  {en ? "Price by room" : "ราคาแต่ละห้อง"}
                 </p>
                 <ul className="divide-y divide-catcha-line">
                   {item.options.map((o) => (
@@ -259,8 +265,7 @@ function DetailSheet({
                       <p className="shrink-0 text-sm font-extrabold text-latte-deep">
                         {o.price.toLocaleString()}
                         <span className="text-[11px] font-bold text-brown-faint">
-                          {" "}
-                          บาท
+                          {en ? " THB" : " บาท"}
                         </span>
                       </p>
                     </li>
@@ -277,7 +282,7 @@ function DetailSheet({
         </div>
 
         <div className="flex items-center gap-3 border-t border-catcha-line px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-          <PriceTag item={item} size="lg" />
+          <PriceTag item={item} size="lg" en={en} />
           <a
             href={lineUrl}
             target="_blank"
@@ -285,7 +290,7 @@ function DetailSheet({
             className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-catcha-sm bg-latte-deep px-5 text-sm font-extrabold text-card shadow-catcha-sm"
           >
             <Icon name="message" size={16} />
-            ทัก LINE สั่งซื้อ
+            {en ? "Order on LINE" : "ทัก LINE สั่งซื้อ"}
           </a>
         </div>
       </div>
@@ -296,9 +301,12 @@ function DetailSheet({
 export default function PublicOfferCards({
   items,
   lineUrl,
+  en,
 }: {
   items: PublicOfferItem[];
   lineUrl: string;
+  /** หน้าเว็บภาษาอังกฤษ (/en) */
+  en?: boolean;
 }) {
   const [open, setOpen] = useState<PublicOfferItem | null>(null);
   return (
@@ -312,13 +320,13 @@ export default function PublicOfferCards({
               items.length > 1 ? "w-[72%] max-w-[280px]" : "w-full"
             }`}
           >
-            <OfferCard item={it} onOpen={() => setOpen(it)} />
+            <OfferCard item={it} onOpen={() => setOpen(it)} en={en} />
           </div>
         ))}
       </div>
       {items.length > 1 && (
         <p className="mt-1 text-center text-[11px] text-brown-faint sm:hidden">
-          เลื่อนดูทั้งหมด {items.length} รายการ →
+          {en ? `Swipe to see all ${items.length} →` : `เลื่อนดูทั้งหมด ${items.length} รายการ →`}
         </p>
       )}
       {open && (
@@ -326,6 +334,7 @@ export default function PublicOfferCards({
           item={open}
           lineUrl={lineUrl}
           onClose={() => setOpen(null)}
+          en={en}
         />
       )}
     </>

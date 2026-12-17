@@ -7,6 +7,7 @@ import { LangLink, RememberLang } from "@/components/LangLink";
 import { BUSINESS } from "@/lib/business";
 import { getSiteConfig } from "@/lib/config-store";
 import PublicPointsRewards from "@/components/PublicPointsRewards";
+import PublicPromosCourses from "@/components/PublicPromosCourses";
 import { resolveGroomPrograms } from "@/lib/grooming-prices";
 import SiteFooter from "@/components/SiteFooter";
 import { getAppUrl } from "@/lib/app-url";
@@ -210,6 +211,9 @@ export default async function EnglishPage() {
       <div className="mx-auto mt-4 max-w-sm">
         <EnPoster src="/catalog/en/new-member.jpg" alt="New member: get 5% off when you sign up and leave a review on Google Maps" />
       </div>
+
+      {/* โปร/คอร์สจากหลังบ้าน — ชื่ออังกฤษที่ร้านตั้ง (ไม่มีโปร/คอร์สเลย = ซ่อนทั้งส่วน) */}
+      <PublicPromosCourses en />
 
       <h2 className="mt-10 text-lg font-extrabold text-catcha-chocolate">Pick-up &amp; delivery</h2>
       <p className="mt-2 text-sm leading-relaxed text-brown-soft">

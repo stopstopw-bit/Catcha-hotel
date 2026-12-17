@@ -169,6 +169,14 @@ function resetFormState() {
 
 type PromoSortKey = "title" | "start" | "end" | "claims" | "status";
 
+/** ชื่อ/รายละเอียดอังกฤษที่ใช้อยู่ตอนนี้ของโปร (ไม่มี = ว่าง) */
+function promoEnText(t: { th: string; en: string }, map: Record<string, string>) {
+  const th = (t.th || "").trim();
+  if (map[th]) return map[th];
+  const en = (t.en || "").trim();
+  return en && en !== th && !/[\u0E00-\u0E7F]/.test(en) ? en : "";
+}
+
 export default function PromosAdminPage() {
   const [promos, setPromos] = useState<Promo[]>([]);
   const [claims, setClaims] = useState<PromoClaim[]>([]);
@@ -180,6 +188,11 @@ export default function PromosAdminPage() {
   const [view, setView] = useState<"list" | "broadcast">("list");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Promo | null>(null);
+  // ชื่อ/รายละเอียดภาษาอังกฤษ (ลูกค้า English เห็นในแอป การ์ด LINE บิล และหน้าเว็บอังกฤษ)
+  const [enMap, setEnMap] = useState<Record<string, string>>({});
+  const [titleEn, setTitleEn] = useState("");
+  const [bodyEn, setBodyEn] = useState("");
+  const [enOrig, setEnOrig] = useState({ title: "", body: "" });
   const [imageUrl, setImageUrl] = useState("");
   const [showOnHome, setShowOnHome] = useState(false);
   const [restriction, setRestriction] = useState<PromoRestriction>("none");
@@ -238,6 +251,11 @@ export default function PromosAdminPage() {
     const claimData = await claimRes.json();
     setPromos(promoData.promos || []);
     setClaims(claimData.claims || []);
+    // คำแปลปัจจุบัน (ร้านแก้เอง > ที่กรอกในฟอร์ม > ระบบแปลให้) — ไม่รอ ไม่ให้หน้าโหลดช้า
+    fetch(`/api/i18n/catalog?t=${Date.now()}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => d?.map && setEnMap(d.map))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -379,6 +397,9 @@ export default function PromosAdminPage() {
   const closeModal = () => {
     setOpen(false);
     setEditing(null);
+    setTitleEn("");
+    setBodyEn("");
+    setEnOrig({ title: "", body: "" });
     const s = resetFormState();
     setImageUrl(s.imageUrl);
     setShowOnHome(s.showOnHome);
@@ -391,6 +412,9 @@ export default function PromosAdminPage() {
 
   const openNew = () => {
     setEditing(null);
+    setTitleEn("");
+    setBodyEn("");
+    setEnOrig({ title: "", body: "" });
     const s = resetFormState();
     setImageUrl(s.imageUrl);
     setShowOnHome(s.showOnHome);
@@ -404,6 +428,10 @@ export default function PromosAdminPage() {
 
   const openEdit = (p: Promo) => {
     setEditing(p);
+    const en = { title: promoEnText(p.title, enMap), body: promoEnText(p.body, enMap) };
+    setTitleEn(en.title);
+    setBodyEn(en.body);
+    setEnOrig(en);
     setImageUrl(p.imageUrl || "");
     setShowOnHome(p.kind === "customer");
     setRestriction(p.restriction);
@@ -453,8 +481,8 @@ export default function PromosAdminPage() {
       return;
     }
     const data = {
-      title: { th: String(fd.get("titleTh")), en: String(fd.get("titleEn") || fd.get("titleTh")) },
-      body: { th: String(fd.get("bodyTh")), en: String(fd.get("bodyEn") || fd.get("bodyTh")) },
+      title: { th: String(fd.get("titleTh")), en: titleEn.trim() || String(fd.get("titleTh")) },
+      body: { th: String(fd.get("bodyTh")), en: bodyEn.trim() || String(fd.get("bodyTh")) },
       discountPercent: promoType === "bill" || promoType === "items" ? num("discountPercent") : undefined,
       discountAmount: promoType === "bill" ? num("discountAmount") : undefined,
       imageUrl: imageUrl || undefined,
@@ -487,6 +515,21 @@ export default function PromosAdminPage() {
     if (!res.ok) {
       alert("บันทึกโปรไม่สำเร็จ ลองใหม่อีกครั้ง");
       return;
+    }
+    // ชื่ออังกฤษที่ร้านแก้ → จำเป็นคำแปลของร้านเอง (ชนะคำแปลอัตโนมัติ) · ลบออก = ให้ระบบแปลให้ใหม่
+    const enEdits: { th: string; en: string }[] = [];
+    const tTh = data.title.th.trim();
+    const bTh = data.body.th.trim();
+    const tChanged = titleEn.trim() !== enOrig.title.trim() || (!!editing && tTh !== editing.title.th.trim());
+    const bChanged = bodyEn.trim() !== enOrig.body.trim() || (!!editing && bTh !== editing.body.th.trim());
+    if (tTh && tChanged && (titleEn.trim() || enOrig.title)) enEdits.push({ th: tTh, en: titleEn.trim() });
+    if (bTh && bChanged && (bodyEn.trim() || enOrig.body)) enEdits.push({ th: bTh, en: bodyEn.trim() });
+    if (enEdits.length) {
+      await fetch("/api/i18n/catalog", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ edits: enEdits }),
+      }).catch(() => {});
     }
     closeModal();
     load();
@@ -1101,6 +1144,28 @@ export default function PromosAdminPage() {
 
               <input name="titleTh" required defaultValue={editing?.title.th} placeholder="หัวข้อ (ไทย)" className={FIELD} />
               <textarea name="bodyTh" required defaultValue={editing?.body.th} placeholder="รายละเอียด" rows={2} className={FIELD} />
+
+              <div className="space-y-2 rounded-catcha-sm border border-catcha-line bg-paper p-3">
+                <p className="text-xs font-extrabold text-brown">
+                  🇬🇧 ภาษาอังกฤษ <span className="font-bold text-brown-faint">(ไม่บังคับ)</span>
+                </p>
+                <p className="text-[11px] font-bold text-brown-faint">
+                  ลูกค้าที่ใช้ภาษาอังกฤษเห็นชื่อนี้ในการ์ด LINE บิล แอป และหน้าเว็บอังกฤษ · เว้นว่าง = ระบบแปลให้อัตโนมัติ
+                </p>
+                <input
+                  value={titleEn}
+                  onChange={(e) => setTitleEn(e.target.value)}
+                  placeholder="ชื่อโปร (อังกฤษ) เช่น Member sign-up 5% off"
+                  className={FIELD}
+                />
+                <textarea
+                  value={bodyEn}
+                  onChange={(e) => setBodyEn(e.target.value)}
+                  placeholder="รายละเอียด (อังกฤษ)"
+                  rows={2}
+                  className={FIELD}
+                />
+              </div>
 
               {promoType === "bill" && (
                 <div className="grid grid-cols-2 gap-2">

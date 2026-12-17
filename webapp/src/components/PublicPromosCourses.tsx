@@ -1,5 +1,7 @@
 import { getActivePromos } from "@/lib/promos-store";
 import { listPackageOffers, type PackageOffer } from "@/lib/package-shop-store";
+import { getCatalogEn } from "@/lib/catalog-en";
+import { addNameVariants, withEnNames } from "@/lib/names-en";
 import PublicOfferCards, {
   type PublicOfferItem,
 } from "@/components/PublicOfferCards";
@@ -13,8 +15,9 @@ import PublicOfferCards, {
 
 const LINE_URL = "https://line.me/R/ti/p/@catchahotel";
 
-function offerDetail(o: PackageOffer): string[] {
+function offerDetail(o: PackageOffer, en = false): string[] {
   if (o.itemLabels?.length) return o.itemLabels;
+  if (en) return offerDetailEn(o);
   if (o.kind === "credit") {
     return [
       `รวมเครดิต ${(o.price + o.creditBonus).toLocaleString()} บาท` +
@@ -39,6 +42,23 @@ function offerDetail(o: PackageOffer): string[] {
   return [`ใช้ได้ ${o.totalUses} ครั้ง${per}`];
 }
 
+/** ป้ายคอร์สภาษาอังกฤษ (หน้า /en) */
+function offerDetailEn(o: PackageOffer): string[] {
+  if (o.kind === "credit") {
+    return [
+      `Credit ${(o.price + o.creditBonus).toLocaleString()} THB` +
+        (o.creditBonus > 0 ? ` (+${o.creditBonus.toLocaleString()} free)` : ""),
+    ];
+  }
+  const per = (unit: string) =>
+    o.totalUses > 0 ? ` · ${Math.round(o.price / o.totalUses).toLocaleString()}฿/${unit}` : "";
+  if (o.kind === "nights") {
+    const room = roomName(o);
+    return [`${o.totalUses} nights${room ? ` · ${room}` : ""}${per("night")}`];
+  }
+  return [`${o.totalUses} uses${per("use")}`];
+}
+
 /** ชื่อห้องสั้น ๆ จาก roomLabel ("ห้อง Mini Duo" → "Mini Duo") */
 function roomName(o: PackageOffer) {
   return (o.roomLabel || "").replace(/^ห้อง\s*/, "").trim();
@@ -60,7 +80,7 @@ function baseName(o: PackageOffer) {
  * คอร์สเข้าพักแบบเดียวกันที่ต่างกันแค่ห้อง (ทำจาก "ทำคอร์สนี้ให้ทุกห้อง") → การ์ดใบเดียว
  * ราคาบนการ์ด = ห้องถูกสุด, ข้างในเป็นตารางราคาแต่ละห้อง
  */
-function offerCards(offers: PackageOffer[]): PublicOfferItem[] {
+function offerCards(offers: PackageOffer[], en = false, T: (s?: string) => string = (s) => s || ""): PublicOfferItem[] {
   const groups = new Map<string, PackageOffer[]>();
   const order: string[] = [];
   for (const o of offers) {
@@ -80,28 +100,32 @@ function offerCards(offers: PackageOffer[]): PublicOfferItem[] {
     if (list.length < 2) {
       return {
         id: o.id,
-        title: o.name,
+        title: T(o.name),
         imageUrl: o.imageUrl,
-        chips: offerDetail(o),
-        body: o.description,
+        chips: offerDetail(o, en).map((c) => T(c)),
+        body: T(o.description) || undefined,
         price: o.price,
       };
     }
     const sorted = [...list].sort((a, b) => a.price - b.price);
     return {
       id: `group-${o.id}`,
-      title: baseName(o),
+      title: T(baseName(o)),
       imageUrl: o.imageUrl || sorted.find((x) => x.imageUrl)?.imageUrl,
       chips: [
-        `เข้าพักได้ ${o.totalUses} คืน · เลือกได้ ${list.length} แบบห้อง`,
+        en
+          ? `${o.totalUses} nights · ${list.length} room types`
+          : `เข้าพักได้ ${o.totalUses} คืน · เลือกได้ ${list.length} แบบห้อง`,
       ],
-      body: o.description,
+      body: T(o.description) || undefined,
       price: sorted[0].price,
       options: sorted.map((x) => ({
-        label: roomName(x) || x.name,
+        label: roomName(x) || T(x.name),
         sub:
           x.totalUses > 0
-            ? `ตกคืนละ ${Math.round(x.price / x.totalUses).toLocaleString()}฿`
+            ? en
+              ? `${Math.round(x.price / x.totalUses).toLocaleString()}฿ / night`
+              : `ตกคืนละ ${Math.round(x.price / x.totalUses).toLocaleString()}฿`
             : undefined,
         price: x.price,
       })),
@@ -118,41 +142,57 @@ function thaiDate(iso: string) {
   });
 }
 
-export default async function PublicPromosCourses() {
+function enDate(iso: string) {
+  const d = new Date(`${iso}T00:00:00+07:00`);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * en = หน้าเว็บภาษาอังกฤษ (/en): ชื่อ/รายละเอียดโปรและคอร์สใช้ชื่ออังกฤษที่ร้านตั้ง
+ * (หลังบ้าน › โปรโมชั่น / ชื่อภาษาอังกฤษ) ไม่ได้ตั้ง = ระบบแปลให้, แปลไม่ได้ = ไทยเหมือนเดิม
+ */
+export default async function PublicPromosCourses({ en = false }: { en?: boolean } = {}) {
   const [promos, offers] = await Promise.all([
     getActivePromos(new Date(), "display").catch(() => []),
     listPackageOffers(true).catch(() => []),
   ]);
   if (promos.length === 0 && offers.length === 0) return null;
+  const names = en ? addNameVariants(await getCatalogEn().catch(() => ({}))) : {};
+  const T = (s?: string) => (en ? withEnNames(s, names) : s || "");
 
   return (
     <section id="promos" className="mt-14">
       <h2 className="text-center text-xl font-extrabold text-catcha-chocolate">
-        🎁 โปรโมชั่น & คอร์สสุดคุ้ม
+        {en ? "🎁 Promotions & packages" : "🎁 โปรโมชั่น & คอร์สสุดคุ้ม"}
       </h2>
       <p className="mt-2 text-center text-sm text-brown-soft">
-        โปรล่าสุดจากร้าน · ซื้อคอร์สหรือรับโปรผ่าน LINE @catchahotel
+        {en
+          ? "Latest deals from the shop · buy a package or claim a promo on LINE @catchahotel"
+          : "โปรล่าสุดจากร้าน · ซื้อคอร์สหรือรับโปรผ่าน LINE @catchahotel"}
       </p>
 
       <div className="mt-6">
         {/* โปร + คอร์สอยู่แถวเดียวกัน — มือถือเลื่อนต่อกันได้เลย ไม่ต้องแยกหัวข้อ */}
         <PublicOfferCards
           lineUrl={LINE_URL}
+          en={en}
           items={[
             ...promos.map(
               (p): PublicOfferItem => ({
                 id: `promo-${p.id}`,
-                title: p.title.th,
+                title: T(p.title.th),
                 imageUrl: p.imageUrl || undefined,
                 chips: [],
-                body: p.body.th || undefined,
-                note: p.until ? `ถึง ${thaiDate(p.until)}` : undefined,
+                body: T(p.body.th) || undefined,
+                note: p.until ? (en ? `Until ${enDate(p.until)}` : `ถึง ${thaiDate(p.until)}`) : undefined,
                 badge: p.discountPercent
-                  ? `ลด ${p.discountPercent}%`
+                  ? en
+                    ? `${p.discountPercent}% off`
+                    : `ลด ${p.discountPercent}%`
                   : undefined,
               }),
             ),
-            ...offerCards(offers),
+            ...offerCards(offers, en, T),
           ]}
         />
       </div>
@@ -164,7 +204,7 @@ export default async function PublicPromosCourses() {
           rel="noopener noreferrer"
           className="inline-block rounded-catcha-sm bg-latte-deep px-6 py-3 text-sm font-extrabold text-card shadow-catcha-sm"
         >
-          💬 ทัก LINE ซื้อคอร์ส / รับโปร
+          {en ? "💬 Message us on LINE" : "💬 ทัก LINE ซื้อคอร์ส / รับโปร"}
         </a>
       </div>
     </section>

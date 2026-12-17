@@ -54,6 +54,8 @@ export type DocDates = {
 };
 export type Data = {
   invoice: Invoice;
+  /** ชื่อโปรภาษาอังกฤษ (ลูกค้าที่ตั้งเป็น English และร้านมีชื่ออังกฤษของโปรนี้) */
+  promoLabelEn?: string;
   doc: Doc;
   suggestedBuyer?: Buyer;
   customer: { name: string; phone: string; address: string };
@@ -267,7 +269,7 @@ export function InvoiceDocument({
                   <dd>{money(inv.subtotal)} บาท</dd>
                   {inv.discount > 0 && (
                     <>
-                      <dt className="text-latte-deep">ส่วนลด{inv.promoLabel ? ` (${stripEmoji(inv.promoLabel)})` : ""}</dt>
+                      <dt className="text-latte-deep">ส่วนลด{inv.promoLabel ? ` (${stripEmoji(data.promoLabelEn || inv.promoLabel)})` : ""}</dt>
                       <dd>-{money(inv.discount)} บาท</dd>
                     </>
                   )}
