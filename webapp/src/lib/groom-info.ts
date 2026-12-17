@@ -1,4 +1,4 @@
-import { isOtherOption, otherTextKey } from "./groom-form";
+import { isOtherOption, otherTextKey, pickedOther, type GroomField } from "./groom-form";
 /** ป้ายกำกับคำตอบประวัติน้องก่อนอาบน้ำ — ใช้ร่วมกันทั้งฟอร์ม, Telegram brief, แอดมิน */
 export const GROOM_TEMPERAMENT_LABELS: Record<string, string> = {
   normal: "ปกติ",
@@ -139,4 +139,27 @@ export function groomInfoSummary(
     แพ้: g.allergy || "-",
     เพิ่มเติม: g.note || "-",
   };
+}
+
+/** เก็บตามคำถามที่ร้านตั้งไว้จริง — sanitize ตามชนิดของคำถาม */
+export function sanitizeIntakeInfo(fields: GroomField[], info: unknown): Record<string, unknown> {
+  const payload: Record<string, unknown> = { submittedAt: new Date().toISOString() };
+  for (const f of fields) {
+    const raw = (info as Record<string, unknown>)[f.key];
+    // ตัวเลือก "อื่นๆ" — เก็บข้อความที่ลูกค้าพิมพ์เองด้วย (เฉพาะตอนเลือกอื่นๆ อยู่)
+    if (f.options.some(isOtherOption)) {
+      const other = String((info as Record<string, unknown>)[otherTextKey(f.key)] ?? "").trim().slice(0, 300);
+      if (other && pickedOther(f, raw)) payload[otherTextKey(f.key)] = other;
+    }
+    if (f.type === "multi") {
+      payload[f.key] = Array.isArray(raw)
+        ? raw.map((v) => String(v).slice(0, 120))
+        : raw
+          ? [String(raw).slice(0, 120)] // ข้อมูลเก่าที่เคยเก็บเป็น string เดี่ยว
+          : [];
+    } else {
+      payload[f.key] = String(raw ?? "").trim().slice(0, 500);
+    }
+  }
+  return payload;
 }

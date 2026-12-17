@@ -13,10 +13,10 @@ import {
 import { formatBookingTelegram } from "@/lib/telegram";
 import { formatThaiDateShort } from "@/lib/format-thai-date";
 import { sendTelegramLater } from "@/lib/after-response";
-import { parseGroomInfo, groomInfoSummary } from "@/lib/groom-info";
+import { parseGroomInfo, groomInfoSummary, sanitizeIntakeInfo } from "@/lib/groom-info";
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
-import { groomFieldHidden, isOtherOption, otherTextKey, pickedOther, resolveGroomForm } from "@/lib/groom-form";
+import { groomFieldHidden, resolveGroomForm } from "@/lib/groom-form";
 import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
 import { requireCustomerSession, noCustomerSessionResponse } from "@/lib/customer-session";
 
@@ -118,14 +118,14 @@ async function postHandler(req: NextRequest) {
     return NextResponse.json({ error: "feature_disabled", feature }, { status: 403 });
   }
   const fields = t.kind === "stay" ? resolveStayForm(cfg.stayForm) : resolveGroomForm(cfg.groomForm);
-  const payload = sanitizeInfo(fields, info);
+  const payload = sanitizeIntakeInfo(fields, info);
   // อาบครั้งแรก → ไม่เก็บคำตอบวิธีเป่าขน (ข้อนี้ถูกซ่อนในฟอร์ม อาจมีค่าเก่าค้าง)
   if (t.kind !== "stay") for (const f of fields) if (groomFieldHidden(f.key, payload)) delete payload[f.key];
   // ฟอร์มรวม เข้าพัก + อาบก่อนกลับ — ส่วนอาบน้ำเก็บเป็นประวัติอาบน้ำของน้องด้วย
   const groomFields = resolveGroomForm(cfg.groomForm);
   const groomPayload =
     t.kind === "stay" && body.groomInfo && typeof body.groomInfo === "object" && (await needsBathPart(t, session.lineUserId))
-      ? sanitizeInfo(
+      ? sanitizeIntakeInfo(
           groomFields,
           combinedBathToGroom(body.groomInfo as Record<string, unknown>, info as Record<string, unknown>, {
             medical: t.cat?.medical,
@@ -193,29 +193,6 @@ function whenLine(b?: { service?: string; date?: string; time?: string; checkin?
   }
   const from = formatThaiDateShort(b.checkin || b.date || "") || "-";
   return { เข้าพัก: `${from}${b.checkout ? ` → ${formatThaiDateShort(b.checkout)}` : ""}` };
-}
-
-/** เก็บตามคำถามที่ร้านตั้งไว้จริง — sanitize ตามชนิดของคำถาม */
-function sanitizeInfo(fields: ReturnType<typeof resolveStayForm>, info: unknown): Record<string, unknown> {
-  const payload: Record<string, unknown> = { submittedAt: new Date().toISOString() };
-  for (const f of fields) {
-    const raw = (info as Record<string, unknown>)[f.key];
-    // ตัวเลือก "อื่นๆ" — เก็บข้อความที่ลูกค้าพิมพ์เองด้วย (เฉพาะตอนเลือกอื่นๆ อยู่)
-    if (f.options.some(isOtherOption)) {
-      const other = String((info as Record<string, unknown>)[otherTextKey(f.key)] ?? "").trim().slice(0, 300);
-      if (other && pickedOther(f, raw)) payload[otherTextKey(f.key)] = other;
-    }
-    if (f.type === "multi") {
-      payload[f.key] = Array.isArray(raw)
-        ? raw.map((v) => String(v).slice(0, 120))
-        : raw
-          ? [String(raw).slice(0, 120)] // ข้อมูลเก่าที่เคยเก็บเป็น string เดี่ยว
-          : [];
-    } else {
-      payload[f.key] = String(raw ?? "").trim().slice(0, 500);
-    }
-  }
-  return payload;
 }
 
 export function GET(req: NextRequest) {

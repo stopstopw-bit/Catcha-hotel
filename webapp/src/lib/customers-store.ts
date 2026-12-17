@@ -1459,6 +1459,28 @@ export async function setCatGroomInfo(
   return { ok: true as const, catName: r.cat.name };
 }
 
+/** ประวัติก่อนอาบน้ำ — พนักงานกรอกแทนลูกค้าจากหลังบ้าน (ลูกค้าไม่มี LINE ก็กรอกได้ เพราะอ้างจาก id ตรง ๆ) */
+export async function setCatGroomInfoById(customerId: string, catId: string, infoJson: string) {
+  const sb = getSupabase();
+  if (sb) {
+    try {
+      const { error } = await sb
+        .from("cats")
+        .update({ groom_health_info: infoJson })
+        .eq("id", catId)
+        .eq("customer_id", customerId);
+      if (error) return { ok: false as const, error: "need_sql" as const };
+    } catch {
+      return { ok: false as const, error: "need_sql" as const };
+    }
+  } else {
+    const cat = memCustomers.get(customerId)?.cats.find((x) => x.id === catId);
+    if (cat) cat.groomHealthInfo = infoJson;
+  }
+  await touchCustomer(customerId);
+  return { ok: true as const };
+}
+
 export async function addCat(
   customerId: string,
   data: {
