@@ -75,6 +75,8 @@ const SHARED_GET_EXACT = ["/api/coupons"];
  */
 const STAFF_API_MENUS: [string, string[]][] = [
   ["/api/admin/backup", ["/admin/settings"]],
+  // พนักงานกรอกฟอร์ม/แนบบัตรแทนลูกค้า — ต้องเห็นเมนูลูกค้า
+  ["/api/admin/intake-fill", ["/admin/customers"]],
   ["/api/audit", ["/admin/settings"]],
   ["/api/export/sheets", ["/admin/customers", "/admin/finance", "/admin/tax"]],
   ["/api/finance", ["/admin/finance", "/admin/tax"]],
