@@ -107,7 +107,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       // อัปเดตฐานข้อมูลอัตโนมัติครั้งเดียวต่อ session (idempotent, ไม่บล็อก UI)
       if (!sessionStorage.getItem("catcha-migrated")) {
         sessionStorage.setItem("catcha-migrated", "1");
-        fetch("/api/admin/migrate", { method: "POST" }).catch(() => {});
+        fetch("/api/admin/migrate?auto=1", { method: "POST" }).catch(() => {});
       }
     })();
     return () => {

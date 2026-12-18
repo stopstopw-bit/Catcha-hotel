@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   runMigrations,
+  runMigrationsIfChanged,
   checkSchema,
   EXEC_SQL_BOOTSTRAP,
   MIGRATIONS,
@@ -24,7 +25,9 @@ export async function GET(req: Request) {
  * ปลอดภัย: endpoint นี้รันเฉพาะ SQL ที่ hardcode ในโค้ด (ไม่รับ SQL จากภายนอก)
  * และ exec_sql เรียกได้เฉพาะ service role.
  */
-export async function POST() {
-  const res = await runMigrations();
+export async function POST(req: Request) {
+  // ?auto=1 = หลังบ้านเรียกเองตอนเปิด — ข้ามถ้าชุด migration ไม่เปลี่ยน (กันฐานข้อมูลค้าง)
+  const auto = new URL(req.url).searchParams.get("auto") === "1";
+  const res = auto ? await runMigrationsIfChanged() : await runMigrations();
   return NextResponse.json({ ...res, bootstrapSql: res.bootstrapNeeded ? EXEC_SQL_BOOTSTRAP : undefined });
 }
