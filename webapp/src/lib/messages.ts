@@ -65,6 +65,12 @@ export const DEFAULT_MESSAGES: MessagesConfig = {
     "🧡 {shop}\n" +
     "หวังว่า{cat}จะมีความสุขกับการเข้าพักนะคะ 🐱\n\n" +
     "ถ้าประทับใจ ฝากรีวิวให้เราบน Google Maps สักนิดนะคะ ขอบคุณที่ไว้ใจให้เราดูแลน้องค่ะ 💛",
+  reviewRequestEn:
+    "🧡 {shop}\n" +
+    "We hope {cat} enjoyed being cared for by us 🐱\n\n" +
+    "If you were happy with us, could you leave us a review on Google Maps? 📍\n" +
+    "It would mean so much to us 🥺\n" +
+    "Thank you for trusting {shop} with your cat 💛",
   groomInfoIntro:
     "ใกล้ถึงวันอาบน้ำของ{cat}แล้วนะคะ 🛁🐱\n\n" +
     "รบกวนแจ้งประวัติน้องสั้นๆ (กดเลือกได้เลย ไม่ต้องพิมพ์เยอะ) เพื่อให้เราดูแลน้องได้ถูกวิธีค่ะ 🐾",

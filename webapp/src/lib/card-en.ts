@@ -284,6 +284,7 @@ const ENTRIES: [string, string][] = [
   ["เหลือ {0}/{1} {2}", "{0}/{1} {2} left"],
   ["เหลือ {0} {1}", "{0} {1} left"],
   ["🎁 แต้มสะสมที่ได้รับ", "🎁 Points earned"],
+  ["ขอบคุณที่ไว้วางใจ {0} นะคะ 🧡", "Thank you for trusting {0} 🧡"],
   ["ขอบคุณที่ไว้วางใจ{0} นะคะ 🧡", "Thank you for trusting {0} 🧡"],
   ["ใบเสร็จ {0} บาท{1}", "Receipt {0} THB{1}"],
   ["💎 สรุปยอด Member", "💎 Member balance"],

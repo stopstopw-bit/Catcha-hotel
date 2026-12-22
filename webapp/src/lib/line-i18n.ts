@@ -217,6 +217,23 @@ export async function translateMessagesInfo<T>(
   } catch {
     names = {};
   }
+  // 0.5) ข้อความหลายบรรทัดที่ร้านตั้งฉบับอังกฤษไว้เอง (เช่น เนื้อความขอรีวิว) — แทนทั้งกลุ่มบรรทัด
+  try {
+    const [{ getSiteConfig }, { applyTemplatePairs }, { DEFAULT_MESSAGES }] = await Promise.all([
+      import("./config-store"),
+      import("./template-en"),
+      import("./messages"),
+    ]);
+    const msgs = (await getSiteConfig()).messages;
+    applyTemplatePairs(copy, [
+      {
+        th: msgs?.reviewRequest || DEFAULT_MESSAGES.reviewRequest,
+        en: msgs?.reviewRequestEn?.trim() || DEFAULT_MESSAGES.reviewRequestEn || "",
+      },
+    ]);
+  } catch {
+    // อ่านตั้งค่าไม่ได้ — แปลแบบปกติต่อ
+  }
   // 1) ฉบับอังกฤษตายตัว (lib/card-en.ts) — ทันที ไม่ต้องรอ AI
   const fixed = new Map<string, { text: string; done: boolean }>();
   walk(copy, (_h, _k, v) => {
