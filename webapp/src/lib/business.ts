@@ -14,7 +14,7 @@ export const BUSINESS = {
     facebook: "https://www.facebook.com/share/1BZg1aaQTc/",
   },
   reviewUrl: "https://g.page/r/CfUOdXCGI8AHEBM/review",
-  reviewButtonText: "⭐ รีวิวให้เราหน่อยนะคะ",
+  reviewButtonText: "⭐ รีวิวเราบน Google Maps",
   location: {
     th: "บางนา เมกะ เทพารักษ์ สมุทรปราการ",
     en: "Bang Na, Mega Bangna, Samut Prakan",

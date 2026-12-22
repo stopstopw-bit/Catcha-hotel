@@ -8,7 +8,13 @@ import { hasTransport, transportLabel, type BookingTransport } from "./transport
 import { getLineCredentials } from "./line-config";
 import { BUSINESS } from "./business";
 import { groomProgramName } from "./grooming-prices";
-import { DEEMED_CONSENT_NOTICE, DEEMED_GROOM_CONSENT_NOTICE } from "./messages";
+import {
+  DEEMED_CONSENT_NOTICE,
+  DEEMED_GROOM_CONSENT_NOTICE,
+  isCustomReviewText,
+  renderTemplate,
+  reviewButtonLabel,
+} from "./messages";
 import type { CardStyleConfig } from "./config-types";
 import { MISS_YOU_DEFAULT_TITLE } from "./miss-you-card";
 import { DEPOSIT_REMINDER_DEFAULTS, DOC_REQUEST_DEFAULTS, INTAKE_CARD_DEFAULTS } from "./line-card-defaults";
@@ -3016,28 +3022,36 @@ export function reviewMessageFor(
   hasGroom: boolean,
   hasRoom: boolean,
   /** ชื่อร้านจาก config — ไม่ส่งมาจะใช้คำว่า "เรา" แทน (ดีกว่าโฆษณาชื่อร้านอื่น) */
-  shopName?: string
+  shopName?: string,
+  /** ข้อความขอรีวิวที่ร้านแก้เองใน /admin/cards (ใช้ได้ {shop} {cat}) — แก้แล้วใช้ข้อความนี้ทุกการส่ง */
+  custom?: { template?: string; cat?: string }
 ): {
   title: string;
   body: string;
 } {
   const shop = shopName || "เรา";
+  if (custom && isCustomReviewText(custom.template)) {
+    return {
+      title: `ขอบคุณที่ไว้วางใจ${shopName ? ` ${shopName}` : "เรา"} นะคะ 🧡`,
+      body: renderTemplate(custom.template || "", { shop, cat: custom.cat || "น้อง" }),
+    };
+  }
   if (hasRoom && hasGroom) {
     return {
       title: `🧡 ขอบคุณที่เลือก${shopName ? ` ${shopName}` : ""} ดูแลน้องนะคะ`,
-      body: "หวังว่าน้องจะกลับบ้านไปอย่างมีความสุขนะคะ 🐾\nถ้าประทับใจ ฝากรีวิวให้ทีมงานสักนิด เป็นกำลังใจให้เรามากค่ะ 🤍",
+      body: "หวังว่าน้องจะกลับบ้านไปอย่างมีความสุขนะคะ 🐾\nถ้าประทับใจ ฝากรีวิวให้เราบน Google Maps สักนิด เป็นกำลังใจให้เรามากค่ะ 🤍",
     };
   }
   if (hasRoom) {
     return {
       title: `ขอบคุณที่ไว้วางใจ${shopName ? ` ${shopName}` : "เรา"} นะคะ 🧡`,
-      body: `ขอบคุณที่ให้เราดูแลน้องเหมือนคนในครอบครัวนะคะ 🐱✨\nถ้าประทับใจ ฝากรีวิวให้${shop} สัก 1 รีวิว เป็นกำลังใจให้เรามากค่ะ`,
+      body: `ขอบคุณที่ให้เราดูแลน้องเหมือนคนในครอบครัวนะคะ 🐱✨\nถ้าประทับใจ ฝากรีวิวให้${shopName ? ` ${shopName}` : "เรา"} บน Google Maps สัก 1 รีวิว เป็นกำลังใจให้เรามากค่ะ`,
     };
   }
   // อาบน้ำล้วน (ค่าเริ่มต้นถ้าตรวจไม่พบรายการห้องพัก)
   return {
     title: `ขอบคุณที่ไว้วางใจ${shopName ? ` ${shopName}` : "เรา"} นะคะ 🧡`,
-    body: "หวังว่าน้องจะกลับบ้านไปตัวหอม นุ่มฟูนะคะ 🐱✨\nถ้าประทับใจ ฝากรีวิวสั้น ๆ ให้ทีมงาน เป็นกำลังใจให้เรามากค่ะ 💕",
+    body: "หวังว่าน้องจะกลับบ้านไปตัวหอม นุ่มฟูนะคะ 🐱✨\nถ้าประทับใจ ฝากรีวิวสั้น ๆ ให้เราบน Google Maps เป็นกำลังใจให้เรามากค่ะ 💕",
   };
 }
 
@@ -3122,7 +3136,7 @@ export function buildReviewRequestFlex(data: {
             margin: "sm",
             action: {
               type: "uri",
-              label: st.texts?.button?.trim() || data.reviewLabel || "⭐ รีวิวให้เราหน่อยนะคะ",
+              label: reviewButtonLabel(st.texts?.button, data.reviewLabel),
               uri: data.reviewUrl,
             },
           },

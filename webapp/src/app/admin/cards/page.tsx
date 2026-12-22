@@ -30,6 +30,7 @@ import {
 } from "@/lib/form-posters";
 import { RegisterFormEditor, RegisterFormPreview, resetRegisterForm } from "@/components/RegisterFormEditor";
 import { STAY_FORM_DEFAULTS, resolveStayForm } from "@/lib/stay-form";
+import { REVIEW_BUTTON_DEFAULT, reviewButtonLabel } from "@/lib/messages";
 import type { RegisterFieldConfig, RegisterFormConfig } from "@/lib/register-form";
 import {
   BIRTHDAY_CARD_DEFAULTS,
@@ -277,15 +278,15 @@ const CARDS: CardMeta[] = [
     texts: [
       {
         stateKey: "reviewRequest",
-        label: "เนื้อความขอรีวิว (แบบอัตโนมัติหลังเช็คเอาท์)",
+        label: "เนื้อความขอรีวิว",
         multiline: true,
-        hint: "ใช้ได้: {shop} {cat}",
+        hint: "ใช้ได้: {shop} {cat} · ใช้ทั้งการ์ดอัตโนมัติหลังเช็คเอาท์และตอนกดส่งเอง · ถ้ายังเป็นข้อความตั้งต้น ตอนกดส่งเองระบบเลือกข้อความตามบริการ (ฝาก/อาบน้ำ) ให้",
       },
     ],
     styleTexts: [
       { key: "title", label: "หัวข้อการ์ด", placeholder: "ขอบคุณที่ไว้วางใจ CatCha Hotel นะคะ 🧡" },
       { key: "stars", label: "แถวดาวบนหัวการ์ด", placeholder: "⭐ ⭐ ⭐ ⭐ ⭐" },
-      { key: "button", label: "ปุ่ม: กดรีวิว", placeholder: "⭐ รีวิวให้เราหน่อยนะคะ" },
+      { key: "button", label: "ปุ่ม: กดรีวิว", placeholder: REVIEW_BUTTON_DEFAULT },
     ],
     closingLabel: "ประโยคเสริมท้ายการ์ด (ไม่บังคับ)",
     hasTitleSize: true,
@@ -1211,12 +1212,12 @@ function Preview({
         </div>
         <div className="space-y-1.5 px-4 py-3 text-[11px] text-[#4E3E32]">
           <p className="whitespace-pre-line">
-            {(texts.reviewRequest || "ถ้าประทับใจ ฝากรีวิวให้ทีมงานหน่อยนะคะ")
+            {(texts.reviewRequest || "ถ้าประทับใจ ฝากรีวิวให้เราบน Google Maps หน่อยนะคะ")
               .replace("{shop}", "CatCha Hotel").replace("{cat}", "น้อง Soju")}
           </p>
           {st.closing && <p className="whitespace-pre-line text-[10px] text-[#A2907E]">{st.closing}</p>}
         </div>
-        {btn(c("buttonColor", "#C4956A"), t("button", "⭐ รีวิวให้เราหน่อยนะคะ"))}
+        {btn(c("buttonColor", "#C4956A"), reviewButtonLabel(st.texts?.button, texts.reviewButtonText))}
       </div>
     );
   }
@@ -1938,6 +1939,8 @@ export default function CardsStudioPage() {
           depositRequestTitle: cfg.messages?.depositRequestTitle || "",
           depositRequestBody: cfg.messages?.depositRequestBody || "",
           reviewRequest: cfg.messages?.reviewRequest || "",
+          // คำในปุ่มรีวิวจากตั้งค่าร้าน — ใช้แสดงตัวอย่างเท่านั้น ไม่ถูกบันทึกจากหน้านี้
+          reviewButtonText: cfg.business?.reviewButtonText || "",
           groomInfoIntro: cfg.messages?.groomInfoIntro || "",
           // การ์ดคิดถึงน้อง — เนื้อความเก็บที่เดียวกับหน้าตั้งค่า › ลูกค้า (crm.followUpMessage)
           followUpMessage: cfg.crm?.followUpMessage || "",

@@ -75,7 +75,7 @@ import { stayForGroom } from "@/lib/booking-group";
 import { bangkokToday } from "@/lib/bangkok-date";
 import { formatThaiDateShort } from "@/lib/format-thai-date";
 import { consentDates, consentTextFor, renderTemplate } from "@/lib/messages";
-import { listInvoices, getInvoice, updateInvoice, findOpenInvoiceForBooking } from "@/lib/invoices-store";
+import { listInvoices, getInvoice, updateInvoice, findOpenInvoiceForBooking, invoiceCatNames } from "@/lib/invoices-store";
 import { getPaymentConfig } from "@/lib/payment-config";
 import {
   buildDepositReminderCard,
@@ -1043,7 +1043,10 @@ function groomInfoCardFor(
                 /อาบน้ำ|กรูม|premium|malaseb/i.test(it.label)
             );
             const hasRoom = (inv.items || []).some((it) => /คืน|ห้อง/.test(it.label));
-            const msg = reviewMessageFor(hasGroom, hasRoom, cfg.business.name);
+            const msg = reviewMessageFor(hasGroom, hasRoom, cfg.business.name, {
+              template: cfg.messages?.reviewRequest,
+              cat: politeCat(invoiceCatNames(inv)),
+            });
             messages.push(
               buildReviewRequestFlex({
                 title: msg.title,
