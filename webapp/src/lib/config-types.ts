@@ -83,6 +83,8 @@ export type MessagesConfig = {
   checkoutReminder: string;
   /** ขอรีวิวหลังเช็คเอาท์ — {shop} {cat} */
   reviewRequest: string;
+  /** ขอรีวิว ฉบับอังกฤษ (ลูกค้าที่ร้านตั้งภาษาอังกฤษ) — {shop} {cat} · ใช้แทนข้อความไทยด้านบนทั้งก้อน */
+  reviewRequestEn?: string;
   /** สอบถามประวัติน้องก่อนอาบน้ำ — {shop} {cat} */
   groomInfoIntro: string;
   /** ข้อความชวนกดยอมรับข้อตกลงก่อนเข้าพัก (แนบลิงก์) — {shop} {cat} {url} */

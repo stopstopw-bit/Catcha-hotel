@@ -282,6 +282,12 @@ const CARDS: CardMeta[] = [
         multiline: true,
         hint: "ใช้ได้: {shop} {cat} · ใช้ทั้งการ์ดอัตโนมัติหลังเช็คเอาท์และตอนกดส่งเอง · ถ้ายังเป็นข้อความตั้งต้น ตอนกดส่งเองระบบเลือกข้อความตามบริการ (ฝาก/อาบน้ำ) ให้",
       },
+      {
+        stateKey: "reviewRequestEn",
+        label: "เนื้อความขอรีวิว (ภาษาอังกฤษ)",
+        multiline: true,
+        hint: "ลูกค้าที่ตั้งภาษาอังกฤษจะเห็นข้อความนี้แทนเนื้อความไทยด้านบน · ใช้ได้: {shop} {cat}",
+      },
     ],
     styleTexts: [
       { key: "title", label: "หัวข้อการ์ด", placeholder: "ขอบคุณที่ไว้วางใจ CatCha Hotel นะคะ 🧡" },
@@ -1939,6 +1945,7 @@ export default function CardsStudioPage() {
           depositRequestTitle: cfg.messages?.depositRequestTitle || "",
           depositRequestBody: cfg.messages?.depositRequestBody || "",
           reviewRequest: cfg.messages?.reviewRequest || "",
+          reviewRequestEn: cfg.messages?.reviewRequestEn || "",
           // คำในปุ่มรีวิวจากตั้งค่าร้าน — ใช้แสดงตัวอย่างเท่านั้น ไม่ถูกบันทึกจากหน้านี้
           reviewButtonText: cfg.business?.reviewButtonText || "",
           groomInfoIntro: cfg.messages?.groomInfoIntro || "",
@@ -2050,6 +2057,8 @@ export default function CardsStudioPage() {
               depositRequestTitle: texts.depositRequestTitle,
               depositRequestBody: texts.depositRequestBody,
               reviewRequest: texts.reviewRequest,
+              // ว่าง = ใช้ฉบับอังกฤษตั้งต้น
+              reviewRequestEn: texts.reviewRequestEn?.trim() || "",
               groomInfoIntro: texts.groomInfoIntro,
               consentTitle: texts.consentTitle,
               consentTerms: lines(texts.consentTerms),
