@@ -64,7 +64,7 @@ export const DEFAULT_MESSAGES: MessagesConfig = {
   reviewRequest:
     "🧡 {shop}\n" +
     "หวังว่า{cat}จะมีความสุขกับการเข้าพักนะคะ 🐱\n\n" +
-    "ถ้าประทับใจ ฝากรีวิวให้กำลังใจเราสักนิดนะคะ ขอบคุณที่ไว้ใจให้เราดูแลน้องค่ะ 💛",
+    "ถ้าประทับใจ ฝากรีวิวให้เราบน Google Maps สักนิดนะคะ ขอบคุณที่ไว้ใจให้เราดูแลน้องค่ะ 💛",
   groomInfoIntro:
     "ใกล้ถึงวันอาบน้ำของ{cat}แล้วนะคะ 🛁🐱\n\n" +
     "รบกวนแจ้งประวัติน้องสั้นๆ (กดเลือกได้เลย ไม่ต้องพิมพ์เยอะ) เพื่อให้เราดูแลน้องได้ถูกวิธีค่ะ 🐾",
@@ -224,7 +224,38 @@ const sameText = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
 /** ข้อความรุ่นกลาง (ย่อรอบแรก 2026-12-06) ที่ต้องเปลี่ยนต่อ */
 const OLDER_SHORT_MESSAGES: Partial<Record<keyof MessagesConfig, string>> = {
   prestayLitterNote: "⭐ พักไม่เกิน {min} คืน รบกวนเตรียมทรายมาด้วยค่ะ",
+  // รุ่นก่อน 2026-12-22 ที่ไม่ได้บอกว่ารีวิวที่ไหน → รุ่นใหม่ระบุ Google Maps
+  reviewRequest:
+    "🧡 {shop}\nหวังว่า{cat}จะมีความสุขกับการเข้าพักนะคะ 🐱\n\nถ้าประทับใจ ฝากรีวิวให้กำลังใจเราสักนิดนะคะ ขอบคุณที่ไว้ใจให้เราดูแลน้องค่ะ 💛",
 };
+
+/** คำบนปุ่มการ์ดขอรีวิว — ค่าตั้งต้นบอกชัดว่ารีวิวบน Google Maps */
+export const REVIEW_BUTTON_DEFAULT = "⭐ รีวิวเราบน Google Maps";
+/** คำบนปุ่มรุ่นเก่าที่ไม่ได้บอกว่ารีวิวที่ไหน — ถ้ายังเป็นคำนี้ (ไม่ได้แก้เอง) ใช้คำใหม่แทน */
+const OLD_REVIEW_BUTTONS = ["⭐ รีวิวให้เราหน่อยนะคะ"];
+
+/**
+ * คำบนปุ่มรีวิว: ร้านตั้งได้ 2 ที่ (หน้าการ์ด › ปุ่ม: กดรีวิว และ ตั้งค่า › คำในปุ่มรีวิว)
+ * ใช้คำที่ร้านแก้เองก่อน (หน้าการ์ดก่อน) คำตั้งต้นรุ่นเก่าไม่นับว่าแก้เอง
+ */
+export function reviewButtonLabel(...candidates: (string | undefined | null)[]): string {
+  for (const c of candidates) {
+    const v = (c || "").trim();
+    if (v && !OLD_REVIEW_BUTTONS.includes(v)) return v;
+  }
+  return REVIEW_BUTTON_DEFAULT;
+}
+
+/** ร้านแก้ข้อความขอรีวิวเองแล้วหรือยัง (ไม่ใช่ข้อความตั้งต้น ทั้งรุ่นใหม่และรุ่นเก่า) */
+export function isCustomReviewText(t: string | undefined | null): boolean {
+  const v = (t || "").trim();
+  if (!v) return false;
+  return ![
+    DEFAULT_MESSAGES.reviewRequest,
+    OLD_PRESTAY_MESSAGES.reviewRequest,
+    OLDER_SHORT_MESSAGES.reviewRequest,
+  ].some((d) => typeof d === "string" && d.trim() === v);
+}
 
 /** แทนข้อความการ์ดเตรียมตัวรุ่นเก่าที่ยังไม่ได้แก้เอง ด้วยรุ่นสั้น */
 export function shortenPrestayMessages<T extends Partial<MessagesConfig> | undefined>(m: T): T {
