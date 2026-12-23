@@ -330,7 +330,7 @@ export default async function HomePage() {
           </p>
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {[
-              ["อาบน้ำ – เป่าขน", from("bath-dry", 500), "อาบสะอาด เป่าแห้งสนิท ตัดเล็บ เช็ดหู"],
+              ["อาบน้ำ – เป่าขน", from("bath-dry", 450), "อาบสะอาด เป่าแห้งสนิท ตัดเล็บ เช็ดหู"],
               ["อาบน้ำ + ขจัดคราบมัน", from("bath-degrease", 600), "สำหรับน้องขนมัน คราบเหนียว ขนกลับมาฟู"],
               ["Catcha Premium", from("premium", 900), "จัดเต็มครบเซ็ต บำรุงขน แนะนำสำหรับขนยาว"],
             ].map(([name, price, desc]) => (
