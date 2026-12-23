@@ -24,9 +24,9 @@ const LINE_URL = "https://line.me/R/ti/p/@catchahotel";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "อาบน้ำแมว ราคาเริ่ม 500.- แชมพูพรีเมียม | CatCha Hotel บางนา เทพารักษ์",
+  title: "อาบน้ำแมว ราคาเริ่ม 450.- แชมพูพรีเมียม | CatCha Hotel บางนา เทพารักษ์",
   description:
-    "อาบน้ำแมวโดยพี่เลี้ยงใจเย็น จับนุ่มนวล แชมพูเกรดพรีเมียม เกรดแมวประกวด — อาบน้ำ-เป่าขนเริ่ม 500.- ขจัดคราบมัน Catcha Premium ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb) รวมตัดเล็บ เช็ดหู บริการแบบ Private รับทีละบ้าน ย่านบางนา เทพารักษ์ สมุทรปราการ",
+    "อาบน้ำแมวโดยพี่เลี้ยงใจเย็น จับนุ่มนวล แชมพูเกรดพรีเมียม เกรดแมวประกวด — อาบน้ำ-เป่าขนเริ่ม 450.- ขจัดคราบมัน Catcha Premium ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb) รวมตัดเล็บ เช็ดหู บริการแบบ Private รับทีละบ้าน ย่านบางนา เทพารักษ์ สมุทรปราการ",
   keywords: [
     "อาบน้ำแมว บางนา",
     "อาบน้ำแมว เทพารักษ์",
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     locale: "th_TH",
     url: `${SITE_URL}/cat-bath`,
     siteName: "CatCha Hotel",
-    title: "อาบน้ำแมว CatCha Hotel — เมนู + ราคา เริ่ม 500.-",
+    title: "อาบน้ำแมว CatCha Hotel — เมนู + ราคา เริ่ม 450.-",
     description: "แชมพูพรีเมียม พี่เลี้ยงใจเย็น บริการ Private รับน้องแมวทีละบ้าน",
     images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 1024, height: 1536, alt: "เมนูอาบน้ำแมว CatCha Hotel" }],
   },
@@ -115,7 +115,7 @@ export default async function CatBathPage() {
       <h1 className="mt-3 text-2xl font-extrabold leading-snug text-catcha-chocolate md:text-3xl">
         🛁 อาบน้ำแมว — เมนู + ราคา
         <span className="block text-lg text-latte-deep md:text-xl">
-          แชมพูเกรดพรีเมียม เกรดแมวประกวด เริ่มต้น {(cheapestPrice(bath) || 500).toLocaleString()}.-
+          แชมพูเกรดพรีเมียม เกรดแมวประกวด เริ่มต้น {(cheapestPrice(bath) || 450).toLocaleString()}.-
         </span>
       </h1>
       <p className="mt-3 max-w-2xl text-sm leading-relaxed text-brown-soft">

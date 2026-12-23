@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "อาบน้ำแมว บางนา ศรีนครินทร์ พัฒนาการ แบบ Private รับทีละบ้าน | CatCha Hotel",
   description:
-    "หาที่อาบน้ำแมวโซนบางนา ศรีนครินทร์ พัฒนาการ เมกาบางนา? CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน ไม่เจอแมวแปลกหน้า แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู เริ่ม 500.-",
+    "หาที่อาบน้ำแมวโซนบางนา ศรีนครินทร์ พัฒนาการ เมกาบางนา? CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน ไม่เจอแมวแปลกหน้า แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู เริ่ม 450.-",
   keywords: [
     "อาบน้ำแมว บางนา",
     "อาบน้ำแมว ศรีนครินทร์",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     locale: "th_TH",
     url: `${SITE_URL}/cat-bath-bangna`,
     siteName: "CatCha Hotel",
-    title: "อาบน้ำแมว บางนา–ศรีนครินทร์–พัฒนาการ | CatCha Hotel เริ่ม 500.-",
+    title: "อาบน้ำแมว บางนา–ศรีนครินทร์–พัฒนาการ | CatCha Hotel เริ่ม 450.-",
     description: "อาบแบบ Private รับทีละบ้าน แชมพูพรีเมียม เป่าแห้งถึงชั้นใน",
     images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 1024, height: 1536, alt: "อาบน้ำแมวโซนบางนา CatCha Hotel" }],
   },
@@ -87,7 +87,7 @@ function jsonLd(bath?: GroomProgram, degrease?: GroomProgram) {
         provider: { "@id": BUSINESS_ID },
         areaServed: ["บางนา", "ศรีนครินทร์", "พัฒนาการ", "เมกาบางนา", "อุดมสุข", "สวนหลวง"],
         offers: [
-          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 500)), priceCurrency: "THB" },
+          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 450)), priceCurrency: "THB" },
           { "@type": "Offer", name: degrease?.name || "อาบน้ำ+ขจัดคราบมัน", price: String(cheapestPrice(degrease, 600)), priceCurrency: "THB" },
         ],
       },
@@ -114,7 +114,7 @@ export default async function CatBathBangnaPage() {
   const advancePrices = [premium, malaseb]
     .map((p) => cheapestPrice(p, 0))
     .filter((n) => n > 0);
-  const bathFrom = cheapestPrice(bath, 500);
+  const bathFrom = cheapestPrice(bath, 450);
   const degreaseFrom = cheapestPrice(degrease, 600);
   const advanceFrom = advancePrices.length ? Math.min(...advancePrices) : 800;
   return (

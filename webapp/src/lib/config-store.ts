@@ -133,11 +133,11 @@ export async function getSiteConfig(): Promise<SiteConfig> {
           ? {
               groomPricePrograms: upgradeLegacyGroomPrograms(softened.groomPricePrograms),
               // ข้อมูลร้านของ AI ตอบแชท ที่ยังมีราคาเริ่มต้นเดิม → ราคาเริ่มต้นใหม่ (ส่วนอื่นที่ร้านเขียนเองคงไว้)
-              ...(softened.aiChat?.facts?.includes("อาบน้ำเริ่มต้น 400 บาท")
+              ...(/อาบน้ำเริ่มต้น (400|500) บาท/.test(softened.aiChat?.facts || "")
                 ? {
                     aiChat: {
-                      ...softened.aiChat,
-                      facts: softened.aiChat.facts.replace("อาบน้ำเริ่มต้น 400 บาท", "อาบน้ำเริ่มต้น 500 บาท"),
+                      ...softened.aiChat!,
+                      facts: (softened.aiChat?.facts || "").replace(/อาบน้ำเริ่มต้น (400|500) บาท/, "อาบน้ำเริ่มต้น 450 บาท"),
                     },
                   }
                 : {}),

@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "อาบน้ำแมว เทพารักษ์ หนามแดง สมุทรปราการ ร้านใกล้บ้าน รับทีละบ้าน | CatCha Hotel",
   description:
-    "ร้านอาบน้ำแมวในย่านเทพารักษ์–หนามแดง สมุทรปราการ ใกล้สำโรง บางพลี ปากน้ำ — CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู มีรถรับ-ส่งน้องถึงบ้าน เริ่ม 500.-",
+    "ร้านอาบน้ำแมวในย่านเทพารักษ์–หนามแดง สมุทรปราการ ใกล้สำโรง บางพลี ปากน้ำ — CatCha Hotel อาบแบบ Private รับน้องทีละบ้าน แชมพูพรีเมียม เป่าแห้งถึงชั้นใน รวมตัดเล็บ เช็ดหู มีรถรับ-ส่งน้องถึงบ้าน เริ่ม 450.-",
   keywords: [
     "อาบน้ำแมว เทพารักษ์",
     "อาบน้ำแมว หนามแดง",
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     locale: "th_TH",
     url: `${SITE_URL}/cat-bath-samutprakan`,
     siteName: "CatCha Hotel",
-    title: "อาบน้ำแมว เทพารักษ์–หนามแดง สมุทรปราการ | CatCha Hotel เริ่ม 500.-",
+    title: "อาบน้ำแมว เทพารักษ์–หนามแดง สมุทรปราการ | CatCha Hotel เริ่ม 450.-",
     description: "ร้านอยู่ในย่านเทพารักษ์ อาบแบบ Private รับทีละบ้าน มีรถรับ-ส่งน้อง",
     images: [{ url: "/catalog/grooming/grooming-menu.jpg", width: 1024, height: 1536, alt: "อาบน้ำแมว เทพารักษ์ สมุทรปราการ CatCha Hotel" }],
   },
@@ -86,7 +86,7 @@ function jsonLd(bath?: GroomProgram, degrease?: GroomProgram) {
         provider: { "@id": BUSINESS_ID },
         areaServed: ["เทพารักษ์", "หนามแดง", "สำโรง", "บางพลี", "ปากน้ำ", "บางแก้ว", "สมุทรปราการ"],
         offers: [
-          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 500)), priceCurrency: "THB" },
+          { "@type": "Offer", name: bath?.name || "อาบน้ำ-เป่าขน", price: String(cheapestPrice(bath, 450)), priceCurrency: "THB" },
           { "@type": "Offer", name: degrease?.name || "อาบน้ำ+ขจัดคราบมัน", price: String(cheapestPrice(degrease, 600)), priceCurrency: "THB" },
         ],
       },
@@ -108,7 +108,7 @@ export default async function CatBathSamutprakanPage() {
   const advancePrices = [premium, malaseb]
     .map((p) => cheapestPrice(p, 0))
     .filter((n) => n > 0);
-  const bathFrom = cheapestPrice(bath, 500);
+  const bathFrom = cheapestPrice(bath, 450);
   const degreaseFrom = cheapestPrice(degrease, 600);
   const advanceFrom = advancePrices.length ? Math.min(...advancePrices) : 800;
   return (

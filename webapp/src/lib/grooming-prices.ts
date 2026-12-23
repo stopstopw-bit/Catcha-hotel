@@ -34,12 +34,12 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
     id: "bath-dry",
     name: "อาบน้ำ – เป่าขน",
     breeds: [
-      { breed: "แมวไทย", prices: { kitten: 500, m: 600, l: 700 } },
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 600, m: 750, l: 900 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 700, m: 850, l: 1050 } },
+      { breed: "แมวไทย", prices: { kitten: 450, m: 550, l: 650 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 550, m: 700, l: 850 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 650, m: 800, l: 1000 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 800, m: 1050, l: 1250 },
+        prices: { kitten: 750, m: 1000, l: 1200 },
       },
     ],
   },
@@ -47,12 +47,12 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
     id: "bath-degrease",
     name: "อาบน้ำ + ขจัดคราบมัน",
     breeds: [
-      { breed: "แมวไทย", prices: { kitten: 600, m: 700, l: 800 } },
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 750, m: 900, l: 1050 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 850, m: 1000, l: 1200 } },
+      { breed: "แมวไทย", prices: { kitten: 550, m: 650, l: 750 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 700, m: 850, l: 1000 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 800, m: 950, l: 1150 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 950, m: 1200, l: 1400 },
+        prices: { kitten: 900, m: 1150, l: 1350 },
       },
     ],
   },
@@ -60,11 +60,11 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
     id: "premium",
     name: "Catcha Premium",
     breeds: [
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 900, m: 1100, l: 1300 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 1000, m: 1200, l: 1450 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 850, m: 1050, l: 1250 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 950, m: 1150, l: 1400 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 1100, m: 1400, l: 1650 },
+        prices: { kitten: 1050, m: 1350, l: 1600 },
       },
     ],
   },
@@ -72,11 +72,11 @@ export const GROOM_PROGRAMS: GroomProgram[] = [
     id: "malaseb",
     name: "ดูแลผิวหนังและยับยั้งเชื้อรา (Malaseb)",
     breeds: [
-      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 800, m: 1000, l: 1200 } },
-      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 900, m: 1100, l: 1350 } },
+      { breed: "แมวพันธุ์ขนสั้น", prices: { kitten: 750, m: 950, l: 1150 } },
+      { breed: "แมวพันธุ์ขนยาว", prices: { kitten: 850, m: 1050, l: 1300 } },
       {
         breed: "แรคดอล/เมนคูน/ขนหนาฟู",
-        prices: { kitten: 1000, m: 1300, l: 1550 },
+        prices: { kitten: 950, m: 1250, l: 1500 },
       },
     ],
   },
@@ -174,7 +174,7 @@ export function groomBreedCategoryFor(
 }
 
 /** รุ่นเมนูปัจจุบัน — config ที่บันทึกพร้อมรุ่นนี้แล้วจะไม่ถูกอัปเกรดซ้ำ */
-export const GROOM_MENU_VERSION = "2026-12c";
+export const GROOM_MENU_VERSION = "2026-12d";
 
 /**
  * ราคาเมนูรุ่นก่อน (ต.ค.–ธ.ค. 2026) — ใช้แค่เทียบตอนอัปเกรดค่าที่ร้านบันทึกไว้
@@ -218,6 +218,32 @@ const INTERIM_PRICES_2026_12: Record<string, Record<string, Record<GroomSize, nu
   },
 };
 
+/** เมนู 16 ธ.ค. 2026 (ก่อนลด 50 บาท 23 ธ.ค.) — ช่องที่ยังเป็นค่านี้ → ราคาปัจจุบัน */
+const DEC16_PRICES_2026_12: Record<string, Record<string, Record<GroomSize, number>>> = {
+  "bath-dry": {
+    แมวไทย: { kitten: 500, m: 600, l: 700 },
+    แมวพันธุ์ขนสั้น: { kitten: 600, m: 750, l: 900 },
+    แมวพันธุ์ขนยาว: { kitten: 700, m: 850, l: 1050 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 800, m: 1050, l: 1250 },
+  },
+  "bath-degrease": {
+    แมวไทย: { kitten: 600, m: 700, l: 800 },
+    แมวพันธุ์ขนสั้น: { kitten: 750, m: 900, l: 1050 },
+    แมวพันธุ์ขนยาว: { kitten: 850, m: 1000, l: 1200 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 950, m: 1200, l: 1400 },
+  },
+  "premium": {
+    แมวพันธุ์ขนสั้น: { kitten: 900, m: 1100, l: 1300 },
+    แมวพันธุ์ขนยาว: { kitten: 1000, m: 1200, l: 1450 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 1100, m: 1400, l: 1650 },
+  },
+  "malaseb": {
+    แมวพันธุ์ขนสั้น: { kitten: 800, m: 1000, l: 1200 },
+    แมวพันธุ์ขนยาว: { kitten: 900, m: 1100, l: 1350 },
+    "แรคดอล/เมนคูน/ขนหนาฟู": { kitten: 1000, m: 1300, l: 1550 },
+  },
+};
+
 /**
  * อัปเกรดตารางราคาที่ร้านบันทึกไว้ (site_config.groomPricePrograms) เป็นเมนูใหม่ ธ.ค. 2026 ตอนอ่าน
  * — ไม่เขียนลงฐานข้อมูลเอง ร้านกดบันทึกในตั้งค่าเมื่อไหร่ค่าใหม่ก็ถูกเก็บไปเอง
@@ -232,11 +258,12 @@ export function upgradeLegacyGroomPrograms(stored?: GroomProgram[]): GroomProgra
     const breeds = (p.breeds || []).map((b) => {
       const old = legacy[b.breed];
       const interim = INTERIM_PRICES_2026_12[p.id]?.[b.breed];
+      const dec16 = DEC16_PRICES_2026_12[p.id]?.[b.breed];
       const neu = fresh.breeds.find((x) => x.breed === b.breed)?.prices;
       if (!old || !neu || !b.prices) return b;
       const prices = { ...b.prices };
       (["kitten", "m", "l"] as GroomSize[]).forEach((sz) => {
-        if (prices[sz] === old[sz] || (interim && prices[sz] === interim[sz])) prices[sz] = neu[sz];
+        if (prices[sz] === old[sz] || (interim && prices[sz] === interim[sz]) || (dec16 && prices[sz] === dec16[sz])) prices[sz] = neu[sz];
       });
       return { ...b, prices };
     });

@@ -72,7 +72,7 @@ const FAQS = [
   },
   {
     q: "Do you offer grooming?",
-    a: "We offer private cat baths and blow-dry (from 500 THB), degreasing baths, anti-fungal Malaseb baths and the Catcha Premium coat treatment. We do not offer haircuts/shaving.",
+    a: "We offer private cat baths and blow-dry (from 450 THB), degreasing baths, anti-fungal Malaseb baths and the Catcha Premium coat treatment. We do not offer haircuts/shaving.",
   },
   {
     q: "How do I book?",
@@ -94,7 +94,7 @@ export default async function EnglishPage() {
   const rooms = config.rooms;
   const programs = resolveGroomPrograms(config.groomPricePrograms);
   const allBath = programs.flatMap((p) => p.breeds.flatMap((b) => Object.values(b.prices)).filter((n) => n > 0));
-  const bathFrom = allBath.length ? Math.min(...allBath) : 500;
+  const bathFrom = allBath.length ? Math.min(...allBath) : 450;
 
   const jsonLd = {
     "@context": "https://schema.org",
