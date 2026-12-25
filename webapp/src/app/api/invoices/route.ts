@@ -122,7 +122,7 @@ import { isRoomLine } from "@/lib/stay-line";
 import { shortItemLabel } from "@/lib/invoice-item-label";
 import { hasAudit, logAudit } from "@/lib/audit-log";
 import { buildInvoiceReceiptFlex } from "@/lib/receipt-card";
-import { cancelAppointmentToCredit, creditableAmount } from "@/lib/cancel-to-credit";
+import { cancelAppointmentToCredit, cancelCreditPlan } from "@/lib/cancel-to-credit";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
@@ -518,6 +518,10 @@ export async function PATCH(req: NextRequest) {
   // (ไม่ลงรายรับ/ไม่ให้แต้มซ้ำ) + ผูกเลขบิลในประวัติเครดิต + แจ้ง LINE ถ้าติ๊ก
   if (action === "cancel_to_credit") {
     const notify = body.notify === true;
+    // บิลปิดแล้วเลือกได้ว่าจะเก็บรายการไหน (ตำแหน่งในบิล) — ไม่ส่ง = ทุกรายการที่เหลือ
+    const itemIdx = Array.isArray(body.items)
+      ? (body.items as unknown[]).map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x) && x >= 0)
+      : undefined;
     if (preview) {
       const cust = inv.customerId ? await getCustomer(inv.customerId) : null;
       if (!notify || !cust?.lineUserId) return NextResponse.json({ ok: true, preview: [] });
@@ -525,14 +529,14 @@ export async function PATCH(req: NextRequest) {
         ok: true,
         preview: [
           buildMemberBalanceFlex(
-            { customerName: cust.name, memberCredit: cust.memberCredit + creditableAmount(inv) },
+            { customerName: cust.name, memberCredit: cust.memberCredit + cancelCreditPlan(inv, itemIdx).amount },
             (await getSiteConfig()).cards?.memberBalance
           ),
         ],
       });
     }
 
-    const res = await cancelAppointmentToCredit(id);
+    const res = await cancelAppointmentToCredit(id, itemIdx);
     if (!res.ok) {
       return NextResponse.json(
         { error: res.error === "busy" ? "กำลังทำรายการนี้อยู่ — รอสักครู่" : res.error },
@@ -565,14 +569,16 @@ export async function PATCH(req: NextRequest) {
         ลูกค้า: inv.customerName,
         ยอดเข้าเครดิต: res.amount,
         เครดิตคงเหลือ: res.balance,
+        รายการ: res.partial ? `บางรายการ: ${res.creditedLabels.join(", ")}` : "ทั้งบิล",
         ยกเลิกนัด: res.cancelledCats.join(", ") || "-",
       },
     });
     await sendTelegram(
-      formatBookingTelegram("🔁 ยกเลิกนัด เก็บยอดเป็นเครดิต", {
+      formatBookingTelegram(res.partial ? "🔁 ยกเลิกบางรายการ เก็บยอดเป็นเครดิต" : "🔁 ยกเลิกนัด เก็บยอดเป็นเครดิต", {
         ลูกค้า: inv.customerName,
-        น้องแมว: res.cancelledCats.join(", ") || inv.catName,
+        น้องแมว: res.cancelledCats.join(", ") || (res.partial ? "-" : inv.catName),
         บิล: inv.id,
+        ...(res.partial ? { รายการที่ยกเลิก: res.creditedLabels.join(", ") } : {}),
         เข้าเครดิต: `${res.amount.toLocaleString()} บาท`,
         คงเหลือ: `${res.balance.toLocaleString()} บาท`,
       })
