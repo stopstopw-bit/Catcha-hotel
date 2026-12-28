@@ -114,6 +114,8 @@ type Invoice = {
   paymentMethod?: "transfer" | "member_credit" | "cash" | "package";
   /** เงินที่เข้าร้านจริงของบิลนี้ (รายรับในหน้าการเงินที่ผูกบิล) */
   moneyIn?: number;
+  /** 🔁 บิลยังไม่ปิดแต่ยกเลิกนัดแล้วโยกมัดจำเป็นเครดิตไปแล้ว = จบ ไม่ต้องเก็บเงิน */
+  creditClosed?: boolean;
   items?: {
     label: string;
     amount: number;
@@ -235,6 +237,14 @@ function receivedOf(inv: { deposit?: number; depositReceivedAt?: string }): numb
  * deposit = ตั้งมัดจำไว้แต่ยังไม่ได้รับ · partial = รับมัดจำ/รับบางส่วนแล้ว รอปิดบิล · full = ยังไม่ได้รับเงินเลย
  */
 type PendingStage = "deposit" | "partial" | "full";
+/** ยังต้องเก็บเงินอยู่ — รอชำระ และยังไม่ได้ 🔁 โยกยอดเป็นเครดิต (บิลแบบนั้นไปอยู่แท็บปิดบิลแล้ว) */
+function isOpenBill(inv: { status: string; creditClosed?: boolean }) {
+  return inv.status === "pending" && !inv.creditClosed;
+}
+/** อยู่แท็บไหน — บิลที่โยกเป็นเครดิตแล้วนับเป็น "ปิดบิลแล้ว" */
+function billTab(inv: { status: string; creditClosed?: boolean }): "pending" | "paid" {
+  return isOpenBill(inv) ? "pending" : "paid";
+}
 function pendingStageOf(inv: { deposit?: number; depositReceivedAt?: string }): PendingStage {
   if ((inv.deposit || 0) <= 0) return "full";
   return inv.depositReceivedAt ? "partial" : "deposit";
@@ -3663,7 +3673,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
       <div id="bills" className="scroll-mt-20" />
       <SectionLabel
         action={(() => {
-          const pending = invoices.filter((i) => i.status === "pending");
+          const pending = invoices.filter(isOpenBill);
           // มัดจำที่ยังไม่ได้รับ ยังนับเป็นยอดค้าง
           const due = pending.reduce((s, i) => s + (i.total - receivedOf(i)), 0);
           return due > 0 ? (
@@ -3689,7 +3699,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
           id: f,
           label,
           badge:
-            (f === "all" ? invoices.length : invoices.filter((i) => i.status === f).length) ||
+            (f === "all" ? invoices.length : invoices.filter((i) => billTab(i) === f).length) ||
             undefined,
         }))}
       />
@@ -3697,7 +3707,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
         <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
           {(["all", "deposit", "partial", "full"] as const).map((st) => {
             const n = invoices.filter(
-              (i) => i.status === "pending" && (st === "all" || pendingStageOf(i) === st)
+              (i) => isOpenBill(i) && (st === "all" || pendingStageOf(i) === st)
             ).length;
             const on = pendingStage === st;
             return (
@@ -3749,7 +3759,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
         const monthOptions = [...monthSet].sort().reverse();
         let list = invoices
           .filter((inv) => !billMonth || monthOf(inv) === billMonth)
-          .filter((inv) => billFilter === "all" || inv.status === billFilter)
+          .filter((inv) => billFilter === "all" || billTab(inv) === billFilter)
           .filter(
             (inv) =>
               billFilter !== "pending" || pendingStage === "all" || pendingStageOf(inv) === pendingStage
@@ -3796,7 +3806,11 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
             );
           // เอกสารทางการ (ใบเสร็จ/ใบกำกับภาษี · ใบเสนอราคา · ใบแจ้งหนี้) ออกในนามบริษัทได้
           const openDocs = () => window.open(`/admin/billing/doc/${inv.id}`, "_self");
-          const menu = paid
+          const menu = inv.creditClosed
+            ? // 🔁 ยกเลิกนัดแล้ว ยอดที่รับมาอยู่ในเครดิตลูกค้า — ไม่รับเงิน/แก้/ลบบิลนี้แล้ว
+              // (ถ้าจะเปิดบิลนี้อีก ให้ยกเลิกรายการเครดิตในหน้าลูกค้าก่อน บิลจะกลับมารอชำระเอง)
+              [{ label: "ใบเสนอราคา / ใบแจ้งหนี้", icon: "doc" as const, onClick: openDocs }]
+            : paid
             ? [
                 { label: "ใบเสร็จ / ใบกำกับภาษี", icon: "receipt", onClick: openDocs },
                 {
@@ -3868,6 +3882,14 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
               <div className="shrink-0 text-right">
                 <p className="text-base font-extrabold text-catcha-chocolate">{inv.total.toLocaleString()} ฿</p>
                 {(() => {
+                  if (inv.creditClosed) {
+                    return (
+                      <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-latte/20 px-2 py-0.5 text-[10px] font-extrabold text-latte-deep">
+                        <Icon name="wallet" size={11} strokeWidth={2.4} />
+                        เก็บเป็นเครดิตแล้ว
+                      </span>
+                    );
+                  }
                   const meta = paid ? null : STAGE_META[pendingStageOf(inv)];
                   return (
                     <span
@@ -3945,7 +3967,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
                     </span>
                   </div>
                 )}
-                {hasDep && inv.status === "pending" && (
+                {hasDep && isOpenBill(inv) && (
                   <div className="flex justify-between font-extrabold text-wait">
                     <span>คงเหลือ</span>
                     <span>{(inv.total - inv.deposit!).toLocaleString()} ฿</span>
@@ -3971,7 +3993,9 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
               <p className="mt-2 text-[11px] font-bold text-ok">
                 มัดจำ{inv.depositReceivedAt || paid ? " (รับแล้ว) " : " (รอรับ) "}
                 {inv.deposit!.toLocaleString()}
-                {inv.status === "pending" ? (
+                {inv.creditClosed ? (
+                  <span> · เก็บเป็นเครดิตแล้ว</span>
+                ) : inv.status === "pending" ? (
                   <span className="text-wait"> · คงเหลือ {(inv.total - inv.deposit!).toLocaleString()} บาท</span>
                 ) : (
                   <span> · รับครบ {inv.total.toLocaleString()} บาท</span>
@@ -4010,7 +4034,12 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
 
             {/* ปุ่มหลักปุ่มเดียว: รอชำระ = รับชำระ · จ่ายแล้ว = ส่ง LINE (ใบเสร็จ/รีวิว) — ที่เหลืออยู่ในเมนู ⋯ */}
             <div className="mt-3 flex items-center gap-2">
-              {paid ? (
+              {inv.creditClosed ? (
+                <p className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-latte/15 px-4 text-center text-xs font-bold text-latte-deep">
+                  <Icon name="wallet" size={16} />
+                  ยกเลิกนัดแล้ว · ยอดที่รับมา {receivedOf(inv).toLocaleString()} ฿ อยู่ในเครดิตลูกค้า
+                </p>
+              ) : paid ? (
                 <button
                   type="button"
                   onClick={openSend}
@@ -4033,7 +4062,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
               )}
               <MoreMenu items={menu} />
             </div>
-            {(paid || receivedOf(inv) > 0) && inv.customerId && (
+            {(paid || receivedOf(inv) > 0) && inv.customerId && !inv.creditClosed && (
               <div className="mt-2">
                 <CancelToCreditButton
                   invoiceId={inv.id}
@@ -4104,9 +4133,9 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
           </div>
             <p className="mt-2 px-1 text-[11px] font-bold text-brown-soft">
               {list.length} บิล · รวม {list.reduce((n, i) => n + i.total, 0).toLocaleString()} ฿
-              {list.some((i) => i.status === "pending")
+              {list.some(isOpenBill)
                 ? ` · ค้าง ${list
-                    .filter((i) => i.status === "pending")
+                    .filter(isOpenBill)
                     .reduce((n, i) => n + dueOf(i), 0)
                     .toLocaleString()} ฿`
                 : ""}
@@ -4150,7 +4179,7 @@ function BillsView({ tabs }: { tabs: React.ReactNode }) {
               {groups.map((g) => {
                 const dayTotal = g.bills.reduce((s, i) => s + i.total, 0);
                 const dayDue = g.bills
-                  .filter((i) => i.status === "pending")
+                  .filter(isOpenBill)
                   .reduce((s, i) => s + dueOf(i), 0);
                 return (
                   <div key={g.date || "no-date"}>
