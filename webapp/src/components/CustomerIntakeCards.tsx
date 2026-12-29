@@ -14,6 +14,7 @@ import type { CustomerRecord } from "@/lib/customers-store";
 import { stayInfoDone } from "@/lib/intake-rules";
 import { fleaQuestions, parseFleaInfo } from "@/lib/flea-update";
 import { formatThaiDateShort } from "@/lib/format-thai-date";
+import { copyLaterToClipboard, copyTextOptions, messagesToPlainText } from "@/lib/flex-to-text";
 
 type Part = "groomInfo" | "stayInfo" | "prestay" | "consent" | "vaccine" | "idcard" | "fleaUpdate";
 
@@ -103,6 +104,12 @@ export function CustomerIntakeCards({
     },
   ];
 
+  // เรื่องขอข้อมูลที่ลูกค้ายังไม่ส่งกลับ (ที่ร้านเปิดไว้) — ปุ่มก๊อปทีเดียวทุกเรื่อง สูงสุด 5 ใบ
+  const missingParts = rows
+    .filter((r) => r.when && r.done === false && ["stayInfo", "groomInfo", "vaccine", "idcard", "consent"].includes(r.part))
+    .map((r) => r.part)
+    .slice(0, 5);
+
   // สลับประเภทนัดแล้ว เรื่องที่ติ๊กไว้แต่ถูกซ่อน ไม่ส่งไปด้วย
   const shownPicked = picked.filter((p) => rows.some((r) => r.part === p && r.when));
 
@@ -118,6 +125,57 @@ export function CustomerIntakeCards({
       const d = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(d.preview)) setPending({ parts, messages: d.preview });
       else toast(d.error ? `โหลดตัวอย่างไม่สำเร็จ: ${d.error}` : "โหลดตัวอย่างไม่สำเร็จ", "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  // ปุ่ม 📋 ก๊อป — กดครั้งเดียวได้ข้อความเต็ม + ลิงก์กรอกข้อมูล ไว้วางในแชทลูกค้าเอง (เช่นโควตา LINE เต็ม)
+  // ภาษาตามที่ร้านตั้งไว้ที่ลูกค้าคนนี้ · หัว/ท้ายข้อความตามที่ตั้งใน /admin/cards › ข้อความก๊อปส่งเอง
+  // ร้านปิดปุ่มนี้ได้ที่หน้าเดียวกัน (cards.copyText.show.customerPage = false)
+  const copyStyle = config.cards?.copyText;
+  const copyOn = copyStyle?.show?.customerPage !== false;
+  const copyCards = async (parts: Part[], key: string) => {
+    if (parts.length === 0) return;
+    setBusy(key);
+    let loaded: Record<string, unknown>[] | null = null;
+    const textPromise = (async () => {
+      const res = await fetch("/api/customers/send-cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId: customer.id, parts, catIds, preview: true }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(d.preview)) throw new Error(d.error || "โหลดการ์ดไม่สำเร็จ");
+      let msgs = d.preview as Record<string, unknown>[];
+      loaded = msgs;
+      let lang: "th" | "en" = "th";
+      if (customer.language === "en") {
+        const t = await fetch("/api/line/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: msgs }),
+        })
+          .then((r) => r.json().catch(() => null))
+          .catch(() => null);
+        if (Array.isArray(t?.messages)) {
+          msgs = t.messages;
+          lang = "en";
+        }
+      }
+      return messagesToPlainText(msgs, copyTextOptions(copyStyle, lang));
+    })();
+    try {
+      const ok = await copyLaterToClipboard(textPromise);
+      if (ok) toast("ก๊อปข้อความแล้ว — วางในแชท LINE ของลูกค้าได้เลย", "success");
+      else if (loaded) {
+        // ก๊อปอัตโนมัติไม่ได้ — เปิดพรีวิวที่มีปุ่มก๊อป + ข้อความให้กดค้างก๊อปเอง
+        setPending({ parts, messages: loaded });
+        toast("ก๊อปอัตโนมัติไม่ได้ — กด 📋 ก๊อปข้อความเต็มในหน้านี้อีกครั้งนะคะ");
+      } else {
+        const err = await textPromise.catch((e: Error) => e.message);
+        toast(`ก๊อปไม่สำเร็จ: ${err}`, "error");
+      }
     } finally {
       setBusy("");
     }
@@ -180,6 +238,7 @@ export function CustomerIntakeCards({
       <p className="mb-2 mt-0.5 text-[10px] text-brown-faint">
         แต่ละเรื่องกดส่ง LINE ได้เลย · หรือติ๊กหลายเรื่องแล้วส่งรวมเป็น 1 ข้อความ · ลูกค้าไม่สะดวกกรอกเอง กด
         &quot;กรอกแทน&quot; แล้วกรอกให้ได้เลย
+        {copyOn && " · ส่งการ์ดไม่ได้ (โควตา LINE เต็ม) กด 📋 ก๊อป แล้ววางในแชทลูกค้าเอง"}
       </p>
       {noLine && (
         <p className="mb-2 flex items-center gap-2 rounded-catcha-sm bg-wait/10 px-3 py-2 text-[11px] font-bold text-wait">
@@ -260,6 +319,17 @@ export function CustomerIntakeCards({
                   {r.done ? "แก้แทน" : "กรอกแทน"}
                 </a>
               )}
+              {copyOn && (
+                <button
+                  type="button"
+                  disabled={noLine || busy !== ""}
+                  onClick={() => copyCards([r.part], `copy:${r.part}`)}
+                  aria-label={`ก๊อปข้อความ ${r.label}`}
+                  className="flex min-h-[36px] shrink-0 items-center gap-1 rounded-full bg-latte-deep/10 px-2.5 text-[11px] font-extrabold text-latte-deep disabled:opacity-40"
+                >
+                  {busy === `copy:${r.part}` ? "…" : "📋 ก๊อป"}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={noLine || busy !== ""}
@@ -275,6 +345,33 @@ export function CustomerIntakeCards({
 
       {fleaFill && partOn("fleaUpdate") && (
         <StaffFleaFill customer={customer} cats={cats} onClose={() => setFleaFill(false)} onDone={onDone} />
+      )}
+
+      {copyOn && (
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            disabled={noLine || missingParts.length === 0 || busy !== ""}
+            onClick={() => copyCards(missingParts, "copy:missing")}
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-catcha-sm bg-honey/25 px-2 py-2 text-xs font-extrabold text-latte-deep disabled:opacity-40"
+          >
+            {busy === "copy:missing"
+              ? "กำลังก๊อป…"
+              : missingParts.length
+                ? `📋 ก๊อปลิงก์เรื่องที่ยังขาด (${missingParts.length})`
+                : "✓ ข้อมูลครบแล้ว"}
+          </button>
+          {shownPicked.length > 0 && (
+            <button
+              type="button"
+              disabled={noLine || busy !== ""}
+              onClick={() => copyCards(shownPicked, "copy:picked")}
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-catcha-sm bg-latte-deep/10 px-3 py-2 text-xs font-extrabold text-latte-deep disabled:opacity-40"
+            >
+              {busy === "copy:picked" ? "…" : `📋 ก๊อปที่ติ๊ก (${shownPicked.length})`}
+            </button>
+          )}
+        </div>
       )}
 
       <button
