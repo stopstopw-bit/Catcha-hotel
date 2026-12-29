@@ -30,7 +30,9 @@ import {
   type FormPostersConfig,
 } from "@/lib/form-posters";
 import { RegisterFormEditor, RegisterFormPreview, resetRegisterForm } from "@/components/RegisterFormEditor";
-import { STAY_FORM_DEFAULTS, resolveStayForm } from "@/lib/stay-form";
+import { STAY_FORM_DEFAULTS, combinedBathFields, resolveStayForm } from "@/lib/stay-form";
+import { SameCareEditor } from "@/components/SameCareEditor";
+import type { SameCareConfig } from "@/lib/same-care";
 import { REVIEW_BUTTON_DEFAULT, reviewButtonLabel } from "@/lib/messages";
 import type { RegisterFieldConfig, RegisterFormConfig } from "@/lib/register-form";
 import {
@@ -1971,6 +1973,9 @@ export default function CardsStudioPage() {
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [groomForm, setGroomForm] = useState<GroomFormConfig>({});
   const [stayForm, setStayForm] = useState<GroomFormConfig>({});
+  // "การดูแลเหมือนน้องอีกตัว" — เปิด/ปิด (ฟีเจอร์ sameCare) + ข้อที่คัดลอกได้
+  const [sameCare, setSameCare] = useState<SameCareConfig>({});
+  const [sameCareOn, setSameCareOn] = useState(true);
   const [registerForm, setRegisterForm] = useState<RegisterFormConfig>({});
   const [formPosters, setFormPosters] = useState<FormPostersConfig>({});
   const [formCardImages, setFormCardImages] = useState<FormCardImagesConfig>({});
@@ -1992,6 +1997,8 @@ export default function CardsStudioPage() {
         setCards(cfg.cards || {});
         setGroomForm(cfg.groomForm || {});
         setStayForm(cfg.stayForm || {});
+        setSameCare(cfg.sameCare || {});
+        setSameCareOn(cfg.features?.sameCare !== false);
         setRegisterForm(cfg.registerForm || {});
         setFormPosters(cfg.formPosters || {});
         setFormCardImages(cfg.formCardImages || {});
@@ -2100,6 +2107,8 @@ export default function CardsStudioPage() {
             cards,
             groomForm,
             stayForm,
+            sameCare,
+            features: { sameCare: sameCareOn },
             registerForm,
             formPosters,
             formCardImages,
@@ -2346,6 +2355,22 @@ export default function CardsStudioPage() {
                 setStayForm(resetFormConfig(STAY_FORM_DEFAULTS));
                 setDirty(true);
               }}
+            />
+          )}
+          {activeKey === "stayFormFields" && (
+            <SameCareEditor
+              on={sameCareOn}
+              onToggle={(v) => {
+                setSameCareOn(v);
+                setDirty(true);
+              }}
+              value={sameCare}
+              onChange={(v) => {
+                setSameCare(v);
+                setDirty(true);
+              }}
+              stayFields={resolveStayForm(stayForm)}
+              bathFields={combinedBathFields(resolveGroomForm(groomForm))}
             />
           )}
           {activeKey === "registerFormFields" && (

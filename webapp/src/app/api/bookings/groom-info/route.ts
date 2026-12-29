@@ -17,7 +17,8 @@ import { parseGroomInfo, groomInfoSummary, sanitizeIntakeInfo } from "@/lib/groo
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
 import { groomFieldHidden, resolveGroomForm } from "@/lib/groom-form";
-import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
+import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathFields, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
+import { householdSameCare } from "@/lib/same-care";
 import { requireCustomerSession, noCustomerSessionResponse } from "@/lib/customer-session";
 
 type Kind = "groom" | "stay";
@@ -90,6 +91,18 @@ async function getHandler(req: NextRequest) {
     // ตอบประวัติการแพ้ไว้แล้วตอนสมัคร → ส่วนอาบน้ำของฟอร์มรวมไม่ถามซ้ำ
     knownAllergy: Boolean(t.cat?.allergy?.trim()),
     withBath: await needsBathPart(t, session.lineUserId),
+    // น้องตัวอื่นในบ้านที่กรอกไว้แล้ว → ติ๊ก "การดูแลเหมือนน้อง…" ได้ (ร้านปิดได้ / เลือกข้อที่คัดลอกได้เอง)
+    siblings: t.kind === "stay" && t.me ? await siblingsFor(t.me, t.cat?.id) : [],
+  });
+}
+
+async function siblingsFor(me: CustomerRecord, exceptCatId?: string) {
+  const cfg = await getSiteConfig();
+  if (!isFeatureOn(cfg, "sameCare")) return [];
+  return householdSameCare(me.cats, exceptCatId, {
+    stayFields: resolveStayForm(cfg.stayForm),
+    bathFields: combinedBathFields(resolveGroomForm(cfg.groomForm)),
+    cfg: cfg.sameCare,
   });
 }
 

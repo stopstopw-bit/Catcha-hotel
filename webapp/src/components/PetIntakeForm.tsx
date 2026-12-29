@@ -20,6 +20,8 @@ import { resolveFormPostersFor } from "@/lib/form-posters";
 import { useLocale } from "@/components/LocaleProvider";
 import { useL } from "@/components/LocaleProvider";
 import { GROOM_FIELDS_EN, STAY_FIELDS_EN, localizeFormFields } from "@/lib/form-fields-en";
+import { isFeatureOn } from "@/lib/features";
+import { pickSameCare, sameCareBathKeys, sameCareKeys, type SameCareSibling } from "@/lib/same-care";
 
 type Answers = Record<string, string | string[]>;
 
@@ -35,6 +37,10 @@ type CatForm = {
   bath: boolean;
   /** ตอบประวัติการแพ้ไว้แล้วตอนสมัคร — ส่วนอาบน้ำไม่ถาม "แพ้อะไรไหม" ซ้ำ */
   knownAllergy: boolean;
+  /** น้องตัวอื่นในบ้านที่เคยกรอกไว้ (จากเซิร์ฟเวอร์) — เลือก "การดูแลเหมือนน้อง…" ได้ */
+  siblings: SameCareSibling[];
+  /** กด "เหมือนน้อง X" อยู่ — ชื่อน้องต้นแบบ + คำตอบก่อนคัดลอก (กดยกเลิกแล้วคืนค่าเดิม) */
+  sameAs?: { name: string; before: Answers };
 };
 
 /** คำถามอาบน้ำในฟอร์มรวม — ใส่ "g:" กัน key ชนกับฝั่งเข้าพัก */
@@ -135,6 +141,51 @@ export function PetIntakeForm({ staff }: { staff?: StaffFill } = {}) {
         .filter(([k]) => k.startsWith(BATH_PREFIX))
         .map(([k, v]) => [k.slice(BATH_PREFIX.length), v])
     );
+  // ติ๊ก "การดูแลเหมือนน้องอีกตัว" (ฟอร์มก่อนเข้าพัก) — ร้านปิดได้ และเลือกข้อที่คัดลอกได้เองในหลังบ้าน
+  const sameCareOn = isStay && isFeatureOn(config, "sameCare");
+  const sameKeys = useMemo(() => sameCareKeys(config.sameCare), [config.sameCare]);
+  const sameBathKeys = useMemo(() => sameCareBathKeys(config.sameCare), [config.sameCare]);
+  const bathPlainFields = useMemo(() => combinedBathFields(groomFields), [groomFields]);
+  /** คำตอบที่คัดลอกได้จากน้องอีกตัวในหน้านี้ (ตามที่กรอกอยู่ตอนนี้) */
+  const copyableOf = (f: CatForm): Answers => ({
+    ...pickSameCare(stayFields, sameKeys, f.answers),
+    ...Object.fromEntries(
+      Object.entries(pickSameCare(bathPlainFields, sameBathKeys, bathAnswersOf(f))).map(([k, v]) => [BATH_PREFIX + k, v])
+    ),
+  });
+  /** น้องที่เลือกเป็นต้นแบบได้ — ตัวอื่นในหน้านี้ + ตัวที่เคยกรอกไว้แล้ว (ไม่ซ้ำชื่อกับในหน้า) */
+  const sameCandidates = (idx: number): { name: string; answers: Answers }[] => {
+    const inPage = forms.filter((_, j) => j !== idx).map((o) => ({ name: o.catName, answers: copyableOf(o) }));
+    const names = new Set(forms.map((o) => o.catName.trim().toLowerCase()));
+    const saved = (forms[idx]?.siblings || [])
+      .filter((sb) => !names.has(sb.name.trim().toLowerCase()))
+      .map((sb) => ({
+        name: sb.name,
+        answers: {
+          ...sb.answers,
+          ...Object.fromEntries(Object.entries(sb.bath).map(([k, v]) => [BATH_PREFIX + k, v])),
+        } as Answers,
+      }));
+    return [...inPage, ...saved];
+  };
+  const applySameCare = (idx: number, name: string, src: Answers | null) =>
+    setForms((prev) =>
+      prev.map((f, i) => {
+        if (i !== idx) return f;
+        // ยกเลิก → คืนคำตอบก่อนคัดลอก
+        if (!src) return f.sameAs ? { ...f, answers: f.sameAs.before, sameAs: undefined } : f;
+        const before = f.sameAs?.before ?? f.answers;
+        const answers: Answers = { ...before };
+        for (const [k, v] of Object.entries(src)) {
+          // ส่วนอาบน้ำคัดลอกเฉพาะตัวที่อาบก่อนกลับด้วย · ข้อที่ข้ามให้ตัวนี้ไม่ต้องใส่
+          if (k.startsWith(BATH_PREFIX) && !f.bath) continue;
+          if (f.skip.includes(k)) continue;
+          answers[k] = Array.isArray(v) ? [...v] : v;
+        }
+        return { ...f, answers, sameAs: { name, before } };
+      })
+    );
+
   const fieldsFor = (f: CatForm) => {
     // ฟอร์มก่อนอาบน้ำ: ตอบว่าอาบครั้งแรก → ไม่ถามวิธีเป่าขน
     if (!f.bath) return isStay ? fields : fields.filter((fd) => !groomFieldHidden(fd.key, f.answers));
@@ -190,6 +241,7 @@ export function PetIntakeForm({ staff }: { staff?: StaffFill } = {}) {
             skip: stay && d.knownMedical ? ["medical"] : [],
             bath,
             knownAllergy: !!d.knownAllergy,
+            siblings: Array.isArray(d.siblings) ? d.siblings : [],
           });
         });
         setForms(loaded);
@@ -506,7 +558,48 @@ export function PetIntakeForm({ staff }: { staff?: StaffFill } = {}) {
                   </span>
                   {f.catName}
                 </p>
-                {idx > 0 && (
+                {sameCareOn && sameCandidates(idx).length > 0 && (
+                  <div className="mt-2 rounded-catcha-sm border border-dashed border-latte/60 bg-honey/10 px-3 py-2.5">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-latte-deep">
+                      <Icon name="copy" size={15} />
+                      {L(
+                        `การดูแลเหมือนน้องตัวไหนในบ้าน? แตะชื่อแล้วคัดลอกให้ ไม่ต้องกรอกซ้ำ`,
+                        `Same care as another cat at home? Tap a name to copy the answers`
+                      )}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {sameCandidates(idx).map((c) => {
+                        const empty = Object.keys(c.answers).length === 0;
+                        const active = f.sameAs?.name === c.name;
+                        return (
+                          <button
+                            key={c.name}
+                            type="button"
+                            disabled={empty && !active}
+                            aria-pressed={active}
+                            onClick={() => applySameCare(idx, c.name, active ? null : c.answers)}
+                            className={`min-h-[44px] rounded-full px-4 text-xs font-bold transition disabled:opacity-50 ${
+                              active ? "bg-latte-deep text-card shadow-catcha-sm" : "bg-paper text-brown-soft"
+                            }`}
+                          >
+                            {active ? "✓ " : ""}
+                            {L(`เหมือน${c.name}`, `Same as ${c.name}`)}
+                            {empty && !active ? L(" (ยังไม่ได้กรอก)", " (not filled yet)") : ""}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {f.sameAs && (
+                      <p className="mt-2 text-[11px] leading-relaxed text-brown-soft">
+                        {L(
+                          `คัดลอกการดูแลจาก${f.sameAs.name}แล้ว แก้ข้อที่ต่างได้เลย · ข้อที่ยังว่างด้านล่างตอบเฉพาะของ${f.catName}นะคะ (แตะชื่อซ้ำ = ยกเลิก)`,
+                          `Copied from ${f.sameAs.name}. Edit anything that differs. Please answer the empty ones for ${f.catName} (tap the name again to undo)`
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {!sameCareOn && idx > 0 && (
                   <button
                     type="button"
                     onClick={() => copyFromFirst(idx)}

@@ -3,6 +3,7 @@ import type { CareSheetConfig } from "./care-sheet";
 import type { RoomType } from "./business";
 import type { GroomFormConfig } from "./groom-form";
 import type { RegisterFormConfig } from "./register-form";
+import type { SameCareConfig } from "./same-care";
 import type { GroomProgram } from "./grooming-prices";
 import type { RoomClosure } from "./room-board";
 import type { LinePromo } from "./line-discount";
@@ -330,6 +331,8 @@ export type SiteConfig = {
   groomForm?: GroomFormConfig;
   /** คำถามในฟอร์มข้อมูลน้องก่อนเข้าพัก — แก้เองได้ในหลังบ้าน */
   stayForm?: GroomFormConfig;
+  /** "การดูแลเหมือนน้องอีกตัว" — ข้อที่คัดลอกได้ (ไม่ตั้ง = ค่าเริ่มต้น, ดู src/lib/same-care.ts) */
+  sameCare?: SameCareConfig;
   /**
    * ชื่อ/รายละเอียดภาษาอังกฤษของข้อความที่ร้านพิมพ์เอง (โปร คอร์ส แพ็กเกจ) — key = ข้อความไทย
    * ระบบแปลให้อัตโนมัติแล้วจำไว้ · ร้านแก้เองได้ในหน้าโปรโมชั่น (ตัวที่แก้เอง manual=true จะไม่ถูกแปลทับ)
