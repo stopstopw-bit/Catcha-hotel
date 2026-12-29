@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pushAutoLine } from "@/lib/missed-line";
+import { keepMissedOn, pushAutoLine } from "@/lib/missed-line";
 import { listBookings } from "@/lib/bookings-store";
 import { autoMuted } from "@/lib/auto-messages";
 import { isFeatureOn } from "@/lib/features";
@@ -138,7 +138,7 @@ export async function GET(req: NextRequest) {
         เตือนเช็คอิน: String(checkinReminders),
         เตือนเช็คเอาท์: String(checkoutReminders),
         พลาด: String(errors.length),
-        ...(errors.length > 0
+        ...(errors.length > 0 && (await keepMissedOn())
           ? { ทำต่อ: "ก๊อปข้อความส่งเองในแชทลูกค้า ที่หน้าแรกหลังบ้าน › การ์ดที่ส่งไม่ถึง" }
           : {}),
       })

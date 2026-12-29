@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { pushAutoLine } from "@/lib/missed-line";
+import { keepMissedOn, pushAutoLine } from "@/lib/missed-line";
 import { intakeImageMessages } from "@/lib/intake-card-images";
 import { listBookings, updateBooking } from "@/lib/bookings-store";
 import { autoMuted } from "@/lib/auto-messages";
@@ -679,7 +679,9 @@ export async function GET(req: NextRequest) {
         ...(errors.length > 0
           ? {
               "⚠️ ส่ง LINE ไม่ถึง": `${errors.length} รายการ`,
-              ทำต่อ: "ก๊อปข้อความส่งเองในแชทลูกค้า ที่หน้าแรกหลังบ้าน › การ์ดที่ส่งไม่ถึง",
+              ...((await keepMissedOn())
+                ? { ทำต่อ: "ก๊อปข้อความส่งเองในแชทลูกค้า ที่หน้าแรกหลังบ้าน › การ์ดที่ส่งไม่ถึง" }
+                : {}),
             }
           : {}),
       })
