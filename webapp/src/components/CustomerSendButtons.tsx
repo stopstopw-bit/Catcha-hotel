@@ -8,7 +8,7 @@ import { PreviewSendModal } from "@/components/PreviewSendModal";
 import { Icon } from "@/components/Icon";
 import { Segmented } from "@/components/ui";
 import { useConfig } from "@/components/ConfigProvider";
-import { cardOn } from "@/lib/features";
+import { cardOn, isFeatureOn } from "@/lib/features";
 import { INTAKE_LABEL } from "@/lib/intake-cards";
 import { DailyUpdateSheet } from "@/components/DailyUpdateSheet";
 import { customAutoTopic, readCustomCards } from "@/lib/custom-cards";
@@ -461,6 +461,9 @@ export function CustomerSendButtons({
   };
 
   // 📦 ชุดการ์ด — เลือกหลายใบ ส่งใน push เดียว (LINE นับ 1 ข้อความ)
+  // บิลที่ไม่ได้ผูกนัดก็ส่งเป็นชุดได้ (เฉพาะการ์ดที่อิงบิล) — ร้านปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์
+  const invBundleOn = !bookingId && !!invId && isFeatureOn(config, "billBundle");
+  const INVOICE_BUNDLE_PARTS = new Set(["deposit", "depositThanks", "summary", "payment", "receipt", "review"]);
   const [bundleParts, setBundleParts] = useState<string[]>([]);
   // LINE ส่งได้สูงสุด 5 การ์ดต่อ 1 ข้อความ — กันเลือกเกินแล้วโดนตัดทิ้งเงียบๆ
   const BUNDLE_MAX = 5;
@@ -479,7 +482,7 @@ export function CustomerSendButtons({
     });
 
   const sendBundle = () => {
-    if (!bookingId || bundleParts.length === 0) return;
+    if ((!bookingId && !invBundleOn) || bundleParts.length === 0) return;
     let depositAmount = 0;
     if (bundleParts.includes("deposit")) {
       const raw = prompt(
@@ -492,6 +495,16 @@ export function CustomerSendButtons({
         toast("ใส่จำนวนมัดจำ", "error");
         return;
       }
+    }
+    // บิลที่ไม่ได้ผูกนัด — ส่งชุดการ์ดจากตัวบิลเอง (เฉพาะการ์ดที่อิงบิล)
+    if (!bookingId) {
+      void requestPreview(
+        "/api/invoices",
+        { id: invId, action: "send_bundle", parts: bundleParts, depositAmount: depositAmount || undefined },
+        `ส่งชุดการ์ด ${bundleCardCount(bundleParts)} ใบใน 1 ข้อความแล้ว 📦`,
+        "bundle"
+      );
+      return;
     }
     void requestPreview(
       "/api/bookings",
@@ -527,7 +540,7 @@ export function CustomerSendButtons({
     { key: "reminder", label: "แจ้งเตือนนัด", when: !!bookingId },
     { key: "checkin", label: "เลือกเวลาเช็คอิน", when: !!bookingId && stayOn("checkin") && !checkinTimeKnown },
     { key: "checkout", label: "เลือกเวลาเช็คเอาท์", when: !!bookingId && stayOn("checkout") && !checkoutTimeKnown },
-    { key: "deposit", label: "เรียกเก็บมัดจำ", when: canAskDeposit },
+    { key: "deposit", label: "เรียกเก็บมัดจำ", when: canAskDeposit && !(invBundleOn && billPaid) },
     {
       key: "depositThanks",
       label: "ยืนยันรับมัดจำแล้ว",
@@ -542,7 +555,7 @@ export function CustomerSendButtons({
     // ใบเสร็จส่งได้เฉพาะบิลที่จ่ายแล้ว — กันส่งใบเสร็จของบิลที่ยังไม่ได้เงิน
     { key: "receipt", label: "ใบเสร็จ", when: !!invId && billPaid },
     { key: "review", label: "ขอรีวิว", when: !!invId },
-  ];
+  ].filter((o) => !!bookingId || INVOICE_BUNDLE_PARTS.has(o.key));
 
   // ── รายการการ์ดเดี่ยว — ทุกปุ่มเดิมยังอยู่ครบ แค่ย้ายเข้าแผ่นล่าง (bottom sheet) ใบเดียว
   // ใบที่น่าจะใช้ที่สุดของบิล (ใบเสร็จ / แจ้งเก็บเงิน) ขึ้นก่อน
@@ -726,8 +739,13 @@ export function CustomerSendButtons({
         { id: "bundle", label: "ชุดการ์ด", badge: bundleParts.length || undefined },
         { id: "auto", label: "อัตโนมัติ", badge: autoOff.length || undefined },
       ]
-    : [];
-  const activeTab: Tab = bookingId ? tab : "single";
+    : invBundleOn
+      ? [
+          { id: "single", label: "ทีละใบ" },
+          { id: "bundle", label: "ชุดการ์ด", badge: bundleParts.length || undefined },
+        ]
+      : [];
+  const activeTab: Tab = bookingId || (invBundleOn && tab !== "auto") ? tab : "single";
 
   return (
     <>
@@ -967,7 +985,7 @@ export function CustomerSendButtons({
             )}
 
             {/* ชุดการ์ด — รวมหลายใบส่งครั้งเดียว */}
-            {activeTab === "bundle" && bookingId && (
+            {activeTab === "bundle" && (bookingId || invBundleOn) && (
               <div>
                 <p className="mb-2 text-[11px] font-bold text-brown-soft">
                   เลือกการ์ดที่จะส่งพร้อมกัน ({bundleCardCount(bundleParts)}/{BUNDLE_MAX}) — ทั้งหมดรวมเป็น{" "}
@@ -975,6 +993,8 @@ export function CustomerSendButtons({
                   เลือกหลายเรื่องจะรวมเป็นการ์ดใบเดียว
                   {stayOnlyBundle && " · แจ้งเตรียมตัวกับแจ้งเตือนนัดบอกวัน/ห้องเหมือนกัน เลือกได้ทีละใบ"}
                   {(checkinTimeKnown || checkoutTimeKnown) && " · รู้เวลาส่ง/รับน้องแล้ว ไม่มีปุ่มถามเวลาซ้ำ"}
+                  {!bookingId && " · บิลนี้ยังไม่ผูกนัด เลยมีเฉพาะการ์ดที่อิงบิล"}
+                  {" · โควตา LINE เต็ม? กดดูตัวอย่าง แล้วกด 📋 ก๊อปข้อความเต็ม ได้ข้อความรวมทุกใบในครั้งเดียว"}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {BUNDLE_OPTIONS.filter((o) => o.when).map((o) => {
