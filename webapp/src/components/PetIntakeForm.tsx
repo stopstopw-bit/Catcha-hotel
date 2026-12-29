@@ -385,11 +385,20 @@ export function PetIntakeForm({ staff }: { staff?: StaffFill } = {}) {
                 ? { groomInfo: { ...bath, weight: f.weightUnknown ? "unknown" : bath.weight || "" } }
                 : {}),
             }),
-          }).then((r) => r.ok);
+          })
+            .then(async (r) => r.ok && (await r.json().catch(() => ({})))?.ok !== false)
+            .catch(() => false);
         })
       );
       if (!results.every(Boolean)) {
-        setSaveError(L("บันทึกไม่สำเร็จบางตัว — ลองใหม่อีกครั้ง หรือแจ้งพนักงานที่ร้านได้เลยค่ะ", "Some could not be saved. Try again, or let our staff know."));
+        // บอกชื่อน้องที่ยังไม่บันทึก — ลูกค้า/ร้านจะได้รู้ว่าตัวไหน (ตัวที่ผ่านแล้วบันทึกไว้แล้ว กดซ้ำไม่เสียหาย)
+        const failed = forms.filter((_, i) => !results[i]).map((f) => f.catName).join(", ");
+        setSaveError(
+          L(
+            `บันทึกไม่สำเร็จบางตัว${failed ? ` (${failed})` : ""} — ลองใหม่อีกครั้ง หรือแจ้งพนักงานที่ร้านได้เลยค่ะ`,
+            `Some could not be saved${failed ? ` (${failed})` : ""}. Try again, or let our staff know.`
+          )
+        );
         return;
       }
       if (staff) {

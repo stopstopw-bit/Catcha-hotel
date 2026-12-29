@@ -4,6 +4,7 @@ import { resolveCustomerLineId } from "@/lib/customer-session";
 import { getBooking, listBookings } from "@/lib/bookings-store";
 import { stayForGroom } from "@/lib/booking-group";
 import {
+  addCat,
   findCustomerByLine,
   getCatGroomInfo,
   setCatGroomInfo,
@@ -20,6 +21,19 @@ import { groomFieldHidden, resolveGroomForm } from "@/lib/groom-form";
 import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathFields, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
 import { householdSameCare } from "@/lib/same-care";
 import { requireCustomerSession, noCustomerSessionResponse } from "@/lib/customer-session";
+import { catNameKey } from "@/lib/cat-name-replace";
+
+/**
+ * หาน้องในบัญชีจากชื่อในนัด — เทียบแบบ normalize (ตัวอักษรล่องหน/รูปแบบยูนิโค้ด/เว้นวรรค)
+ * แล้วลองตัด "น้อง" ข้างหน้าออก (ร้านลง "น้องส้ม" แต่ลูกค้าสมัครเป็น "ส้ม")
+ */
+function findCatByName<T extends { name: string }>(cats: T[] | undefined, name: string): T | undefined {
+  const key = (n: string) => catNameKey(n).trim();
+  const exact = cats?.find((c) => key(c.name) === key(name));
+  if (exact) return exact;
+  const bare = (n: string) => key(n).replace(/^น้อง\s*/, "");
+  return bare(name) ? cats?.find((c) => bare(c.name) === bare(name)) : undefined;
+}
 
 type Kind = "groom" | "stay";
 
@@ -37,7 +51,7 @@ async function resolveTarget(lineUserId: string, bookingId: string, catId: strin
   const b = await getBooking(bookingId);
   if (!b) return null;
   if (b.lineUserId && b.lineUserId !== lineUserId) return "forbidden" as const;
-  const cat = me?.cats.find((c) => c.name.trim().toLowerCase() === String(b.catName).trim().toLowerCase());
+  const cat = findCatByName(me?.cats, String(b.catName));
   const kind: Kind = kindParam === "stay" || kindParam === "groom" ? kindParam : b.service === "room" ? "stay" : "groom";
   return { kind, catName: String(b.catName), me, cat, booking: b };
 }
@@ -129,6 +143,14 @@ async function postHandler(req: NextRequest) {
   const feature = t.kind === "stay" ? "stayInfo" : "groomInfo";
   if (!isFeatureOn(cfg, feature)) {
     return NextResponse.json({ error: "feature_disabled", feature }, { status: 403 });
+  }
+  // นัดที่ร้านลงให้ แต่น้องตัวนี้ยังไม่มีในบัญชีลูกค้า (ลูกค้าสมัครไว้แค่บางตัว / ร้านพิมพ์ชื่อใหม่ตอนจอง)
+  // → เพิ่มน้องเข้าบัญชีให้เลย ไม่งั้นคำตอบที่ลูกค้าตั้งใจกรอกไม่มีที่เก็บ แล้วขึ้น "บันทึกไม่สำเร็จบางตัว"
+  if (t.booking && t.me && !t.cat) {
+    const added = await addCat(t.me.id, { name: t.catName }, { source: "customer" }).catch(() => null);
+    const fresh = added ? await findCustomerByLine(session.lineUserId) : undefined;
+    if (fresh) t.me = fresh;
+    t.cat = findCatByName(fresh?.cats, t.catName);
   }
   const fields = t.kind === "stay" ? resolveStayForm(cfg.stayForm) : resolveGroomForm(cfg.groomForm);
   const payload = sanitizeIntakeInfo(fields, info);
