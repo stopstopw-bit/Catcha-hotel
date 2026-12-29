@@ -8,6 +8,7 @@ import { resolveRange, type RangeId } from "@/lib/date-range";
 import { IconChip, ListRowContent } from "@/components/HeaderBand";
 import { Icon } from "@/components/Icon";
 import { TodayCustomers } from "@/components/TodayCustomers";
+import { MissedLineCards } from "@/components/MissedLineCards";
 import { bangkokToday } from "@/lib/bangkok-date";
 
 type Stats = {
@@ -298,6 +299,9 @@ export default function AdminDashboard() {
           </div>
         </section>
       )}
+
+      {/* การ์ด LINE อัตโนมัติที่ส่งไม่ถึง (โควตาเต็ม) — ก๊อปข้อความส่งเอง / ส่งอีกครั้ง · ไม่มี = ไม่โชว์ */}
+      <MissedLineCards />
 
       {/* ลูกค้าวันนี้ — ต้องระวัง / ต้องทำ / การดูแล ของแต่ละบ้าน จากคำตอบที่ลูกค้ากรอก */}
       <TodayCustomers />

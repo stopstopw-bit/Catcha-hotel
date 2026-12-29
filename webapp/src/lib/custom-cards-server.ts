@@ -9,7 +9,7 @@ import { getLineCredentials } from "./line-config";
 import { listBookings, type StoredBooking } from "./bookings-store";
 import { autoMuted } from "./auto-messages";
 import { groupBookings, groupCatNames, bookingGroupKey, stayForGroom } from "./booking-group";
-import { pushLineMessage } from "./line";
+import { pushAutoLine } from "./missed-line";
 import { resolveBroadcastActionUri } from "./line-broadcast";
 import { formatThaiDateShort } from "./format-thai-date";
 import {
@@ -122,7 +122,13 @@ export async function runCustomCardSchedule(today: string, hour: number, opts: {
       details.push({ card: card.name, to: group[0].customerName, cats: vars.cat || "" });
       if (opts.dry) continue;
       try {
-        await pushLineMessage(to, [await buildCustomCardMessage(card, vars)]);
+        await pushAutoLine(to, [await buildCustomCardMessage(card, vars)], {
+          label: card.name,
+          customerName: group[0].customerName,
+          catName: vars.cat || "",
+          bookingIds: group.map((x) => x.id),
+          date: target,
+        });
         log[key] = today;
         sent++;
       } catch {
