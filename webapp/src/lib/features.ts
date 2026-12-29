@@ -40,7 +40,8 @@ export type FeatureKey =
   | "articles"
   | "exportSheets"
   | "bathBillCheck"
-  | "bookingTimeline";
+  | "bookingTimeline"
+  | "billBundle";
 
 export type FeatureDef = {
   key: FeatureKey;
@@ -309,6 +310,12 @@ export const FEATURES: FeatureDef[] = [
     key: "bookingTimeline",
     label: "ไทม์ไลน์สถานะบนการ์ดนัด",
     hint: "แถบบอกว่านัดอยู่ขั้นไหน: จองแล้ว › ยืนยัน › รับน้อง › พร้อมกลับ › ชำระเงิน (รอชำระ/มัดจำ/จ่ายแล้ว) › ปิดงาน",
+    group: "หลังร้าน",
+  },
+  {
+    key: "billBundle",
+    label: "ส่งการ์ดเป็นชุดจากหน้าบิล",
+    hint: "บิลที่ไม่ได้ผูกนัดก็ติ๊กหลายใบ (แจ้งเก็บเงิน/สรุปการจอง/มัดจำ/ใบเสร็จ/ขอรีวิว) ส่งใน LINE ข้อความเดียว และก๊อปข้อความรวมทุกใบได้ครั้งเดียว",
     group: "หลังร้าน",
   },
 ];
