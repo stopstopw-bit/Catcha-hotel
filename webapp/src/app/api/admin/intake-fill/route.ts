@@ -8,7 +8,8 @@ import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
 import { parseGroomInfo, groomInfoSummary, sanitizeIntakeInfo } from "@/lib/groom-info";
 import { groomFieldHidden, resolveGroomForm } from "@/lib/groom-form";
-import { resolveStayForm } from "@/lib/stay-form";
+import { combinedBathFields, resolveStayForm } from "@/lib/stay-form";
+import { householdSameCare } from "@/lib/same-care";
 import { formatBookingTelegram } from "@/lib/telegram";
 import { sendTelegramLater } from "@/lib/after-response";
 
@@ -46,6 +47,18 @@ export async function GET(req: NextRequest) {
     knownMedical: Boolean(t.cat.medical?.trim()),
     knownAllergy: Boolean(t.cat.allergy?.trim()),
     withBath: false,
+    siblings: kind === "stay" ? await siblingsFor(t.c.cats, t.cat.id) : [],
+  });
+}
+
+/** น้องตัวอื่นในบ้านที่กรอกไว้แล้ว — พนักงานกรอกแทนก็กด "การดูแลเหมือนน้อง…" ได้เหมือนลูกค้า */
+async function siblingsFor(cats: Parameters<typeof householdSameCare>[0], exceptCatId: string) {
+  const cfg = await getSiteConfig();
+  if (!isFeatureOn(cfg, "sameCare")) return [];
+  return householdSameCare(cats, exceptCatId, {
+    stayFields: resolveStayForm(cfg.stayForm),
+    bathFields: combinedBathFields(resolveGroomForm(cfg.groomForm)),
+    cfg: cfg.sameCare,
   });
 }
 

@@ -11,6 +11,7 @@ export type FeatureKey =
   | "hotel"
   | "bookedCard"
   | "stayInfo"
+  | "sameCare"
   | "idCard"
   | "prestay"
   | "fleaUpdate"
@@ -117,6 +118,13 @@ export const FEATURES: FeatureDef[] = [
     group: "ข้อมูลก่อนรับน้อง",
     requires: "hotel",
     appQueries: [{ path: "/app/groom-info", param: "kind", value: "stay" }],
+  },
+  {
+    key: "sameCare",
+    label: "ติ๊ก \"การดูแลเหมือนน้องอีกตัว\" ในฟอร์มก่อนเข้าพัก",
+    hint: "บ้านที่มีหลายตัว ลูกค้าแตะชื่อน้องอีกตัวแล้วคำตอบเรื่องการดูแลคัดลอกให้ ไม่ต้องกรอกซ้ำ (แก้รายตัวได้) · เลือกข้อที่คัดลอกได้ที่ การ์ด LINE › ฟอร์มก่อนเข้าพัก",
+    group: "ข้อมูลก่อนรับน้อง",
+    requires: "stayInfo",
   },
   {
     key: "groomInfo",
