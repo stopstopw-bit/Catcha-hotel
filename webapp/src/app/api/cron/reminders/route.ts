@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { pushAutoLine } from "@/lib/missed-line";
 import { intakeImageMessages } from "@/lib/intake-card-images";
 import { listBookings, updateBooking } from "@/lib/bookings-store";
 import { autoMuted } from "@/lib/auto-messages";
@@ -8,7 +9,6 @@ import { slipPayUrl } from "@/lib/slip-auto";
 import { cardOn, cardsOff, isFeatureOn } from "@/lib/features";
 import { buildBookingConfirmFlex } from "@/lib/booking-line-card";
 import {
-  pushLineMessage,
   buildPrestayFlex,
   buildReviewRequestFlex,
   buildGroomInfoFlex,
@@ -57,13 +57,6 @@ function addDays(dateStr: string, n: number) {
   const dt = new Date(`${dateStr}T12:00:00Z`);
   dt.setUTCDate(dt.getUTCDate() + n);
   return dt.toISOString().slice(0, 10);
-}
-
-/** LINE รับได้สูงสุด 5 การ์ดต่อ 1 push — เกินนั้นแบ่งส่งเป็นหลายครั้ง */
-async function pushInChunks(to: string, messages: object[]) {
-  for (let i = 0; i < messages.length; i += 5) {
-    await pushLineMessage(to, messages.slice(i, i + 5));
-  }
 }
 
 /**
@@ -407,7 +400,13 @@ export async function GET(req: NextRequest) {
       }
 
       if (dayMessages.length === 0) continue;
-      await pushInChunks(primary.lineUserId, dayMessages);
+      await pushAutoLine(String(primary.lineUserId), dayMessages, {
+        label: primary.service === "room" ? "แจ้งนัด + ขอข้อมูลก่อนเข้าพัก" : "แจ้งนัด + ขอข้อมูลก่อนอาบน้ำ",
+        customerName: primary.customerName,
+        catName: catLabel,
+        bookingIds: group.map((x) => x.id),
+        date: primary.checkin || primary.date,
+      });
       sent++;
     } catch (e) {
       errors.push(`${primary.id}: ${String(e)}`);
@@ -451,7 +450,13 @@ export async function GET(req: NextRequest) {
         const card = buildDepositReminderCard(b, inv, cfg);
         if (card) {
           try {
-            await pushLineMessage(to, [card]);
+            await pushAutoLine(to, [card], {
+              label: "แจ้งยอดคงเหลือก่อนเข้าพัก",
+              customerName: b.customerName,
+              catName: String(b.catName),
+              bookingIds: ids,
+              date: b.checkin,
+            });
             depositReminders++;
           } catch (e) {
             errors.push(`deposit ${b.id}: ${String(e)}`);
@@ -562,7 +567,13 @@ export async function GET(req: NextRequest) {
       // ร้านปิดการ์ดเตรียมตัว และบ้านนี้ไม่มีเรื่องอื่นต้องส่ง — ไม่ส่งอะไร
       if (prestayBundle.length > 0) {
         try {
-          await pushInChunks(to, prestayBundle);
+          await pushAutoLine(to, prestayBundle, {
+            label: "เตรียมตัวก่อนเข้าพัก + ขอข้อมูล",
+            customerName: b.customerName,
+            catName: String(b.catName),
+            bookingIds: ids,
+            date: b.checkin,
+          });
           prestayReminders++;
         } catch (e) {
           errors.push(`prestay ${b.id}: ${String(e)}`);
@@ -593,7 +604,13 @@ export async function GET(req: NextRequest) {
           reviewLabel: cfg.business.reviewButtonText,
         }, cfg.cards?.review);
         try {
-          await pushLineMessage(to, [flex]);
+          await pushAutoLine(to, [flex], {
+            label: "ขอรีวิวหลังเช็คเอาท์",
+            customerName: b.customerName,
+            catName: String(b.catName),
+            bookingIds: ids,
+            date: b.checkout,
+          });
           reviewRequests++;
         } catch (e) {
           errors.push(`review ${b.id}: ${String(e)}`);
@@ -647,7 +664,8 @@ export async function GET(req: NextRequest) {
     prestayReminders > 0 ||
     reviewRequests > 0 ||
     groomInfoCards > 0 ||
-    groomBriefs > 0
+    groomBriefs > 0 ||
+    errors.length > 0
   ) {
     await sendTelegram(
       formatBookingTelegram("⏰ เตือนอัตโนมัติ 12:00", {
@@ -658,6 +676,12 @@ export async function GET(req: NextRequest) {
         ขอรีวิว: String(reviewRequests),
         ประวัติก่อนอาบน้ำ: String(groomInfoCards),
         บรีฟก่อนอาบน้ำ: String(groomBriefs),
+        ...(errors.length > 0
+          ? {
+              "⚠️ ส่ง LINE ไม่ถึง": `${errors.length} รายการ`,
+              ทำต่อ: "ก๊อปข้อความส่งเองในแชทลูกค้า ที่หน้าแรกหลังบ้าน › การ์ดที่ส่งไม่ถึง",
+            }
+          : {}),
       })
     );
   }

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { pushAutoLine } from "@/lib/missed-line";
 import { listBookings } from "@/lib/bookings-store";
 import { autoMuted } from "@/lib/auto-messages";
 import { isFeatureOn } from "@/lib/features";
 import { getSiteConfig } from "@/lib/config-store";
-import { pushLineMessage, buildTimePickerFlex } from "@/lib/line";
+import { buildTimePickerFlex } from "@/lib/line";
 import { sendTelegram, formatBookingTelegram } from "@/lib/telegram";
 import {
   buildCheckinBodyText,
@@ -85,7 +86,13 @@ export async function GET(req: NextRequest) {
         cfg.cards?.timePicker
       );
       try {
-        await pushLineMessage(to, [flex]);
+        await pushAutoLine(to, [flex], {
+          label: "เลือกเวลาส่งน้อง (เช็คอิน)",
+          customerName: b.customerName,
+          catName: String(b.catName),
+          bookingIds: group.map((x) => x.id),
+          date: b.checkin,
+        });
         checkinReminders++;
       } catch (e) {
         errors.push(`checkin ${b.id}: ${String(e)}`);
@@ -111,7 +118,13 @@ export async function GET(req: NextRequest) {
         cfg.cards?.timePicker
       );
       try {
-        await pushLineMessage(to, [flex]);
+        await pushAutoLine(to, [flex], {
+          label: "เลือกเวลารับน้อง (เช็คเอาท์)",
+          customerName: b.customerName,
+          catName: String(b.catName),
+          bookingIds: group.map((x) => x.id),
+          date: b.checkout,
+        });
         checkoutReminders++;
       } catch (e) {
         errors.push(`checkout ${b.id}: ${String(e)}`);
@@ -125,6 +138,9 @@ export async function GET(req: NextRequest) {
         เตือนเช็คอิน: String(checkinReminders),
         เตือนเช็คเอาท์: String(checkoutReminders),
         พลาด: String(errors.length),
+        ...(errors.length > 0
+          ? { ทำต่อ: "ก๊อปข้อความส่งเองในแชทลูกค้า ที่หน้าแรกหลังบ้าน › การ์ดที่ส่งไม่ถึง" }
+          : {}),
       })
     );
   }
