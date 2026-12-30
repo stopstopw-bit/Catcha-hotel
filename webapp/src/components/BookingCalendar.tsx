@@ -65,6 +65,9 @@ type CalendarDay = EditableBooking & {
   catMedical?: string;
   catStaffNote?: string;
   catPrivateNote?: string;
+  /** ประวัติชัก/ช็อค + การแพ้ จากหน้าสมัคร */
+  catSeizure?: string;
+  catAllergy?: string;
   careNote?: string;
   consentAcceptedAt?: string;
   consentSignature?: string;
@@ -212,14 +215,23 @@ function formatThaiDate(iso: string) {
  * โน้ตลับร้านเป็นสีแดงเพราะเป็นเรื่องความปลอดภัย (กัด/ข่วน) ไม่ใช่ข้อมูลทั่วไป
  * การ์ดของบ้านที่มีหลายตัวจะติดชื่อน้องกำกับ จะได้ไม่สับสนว่าป้ายของตัวไหน
  */
-function CatTags({ group }: { group: CalendarDay[] }) {
+/** คำตอบที่แปลว่า "ไม่มี" — ไม่ต้องขึ้นป้าย */
+function noneText(v?: string) {
+  const s = String(v ?? "").trim().toLowerCase();
+  return !s || ["-", "ไม่มี", "ไม่เคย", "no", "none", "ไม่", "ปกติ", "ไม่มีค่ะ", "ไม่มีครับ"].includes(s);
+}
+
+function CatTags({ group, health }: { group: CalendarDay[]; health: boolean }) {
   const rows = group
     .map((b) => ({
       name: b.catName,
       tags: [
         b.catPrivateNote ? { text: b.catPrivateNote, kind: "danger" as const } : null,
-        b.catMedical && b.catMedical !== "ไม่มี"
-          ? { text: b.catMedical, kind: "warn" as const }
+        // ข้อมูลสุขภาพจากหน้าสมัคร (ร้านปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์)
+        health && !noneText(b.catSeizure) ? { text: `เคยชัก/ช็อค: ${b.catSeizure!.trim()}`, kind: "danger" as const } : null,
+        health && !noneText(b.catAllergy) ? { text: `แพ้: ${b.catAllergy!.trim()}`, kind: "danger" as const } : null,
+        !noneText(b.catMedical)
+          ? { text: health ? `โรค/ต้องรู้: ${b.catMedical!.trim()}` : b.catMedical!, kind: "warn" as const }
           : null,
         b.catStaffNote ? { text: b.catStaffNote, kind: "info" as const } : null,
       ].filter(Boolean) as { text: string; kind: "danger" | "warn" | "info" }[],
@@ -1226,6 +1238,7 @@ export function BookingCalendar() {
   const bathCheckOn = isFeatureOn(shopConfig, "bathBillCheck");
   // ไทม์ไลน์สถานะบนการ์ดนัด (ร้านปิด/เปลี่ยนชื่อขั้นได้ใน ตั้งค่า › เปิด/ปิดฟีเจอร์)
   const timelineOn = isFeatureOn(shopConfig, "bookingTimeline");
+  const healthTagsOn = isFeatureOn(shopConfig, "catHealthTags");
   const timelineCfg = shopConfig?.bookingTimeline;
   const missingBath = useMemo(
     () => (bathCheckOn ? bathsMissingFromBill(liveBookings, billList as BathBillLike[]) : new Map<string, number>()),
@@ -2865,7 +2878,7 @@ export function BookingCalendar() {
                     </>
                   );
                 })()}
-                <CatTags group={group} />
+                <CatTags group={group} health={healthTagsOn} />
                 {/* โน้ตของบ้านนี้เฉพาะรอบนี้ + เตือนโน้ตรอบที่แล้ว (อาบก่อนกลับระหว่างพักใช้โน้ตของการเข้าพัก) */}
                 {(b.service === "room" || !stayForGroom(b, liveBookings)) && <StayNoteBox group={group} />}
                 {/* อาบก่อนกลับระหว่างเข้าพัก ใช้ข้อตกลง/สมุดวัคซีนของการเข้าพัก — ไม่ซ้ำแถวที่นี่ */}
