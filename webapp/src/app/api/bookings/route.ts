@@ -28,6 +28,7 @@ import { splitVaccinePhotos } from "@/lib/vaccine-photos";
 import { AUTO_MESSAGE_TOPICS } from "@/lib/auto-messages";
 import { rescheduleGroup, type DatePatch } from "@/lib/stay-sync";
 import { bookingMatchesCustomer } from "@/lib/booking-customer-match";
+import { catNameKey } from "@/lib/cat-name-replace";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 import { findCustomerByLine, lineDeletedAt, listCustomers, resolveCustomerForBooking } from "@/lib/customers-store";
 import { formatBookingTelegram } from "@/lib/telegram";
@@ -160,7 +161,13 @@ export async function GET(req: NextRequest) {
     const customer = allCustomers.find((c) => bookingMatchesCustomer(b, c));
     // ป้ายเตือนที่พนักงานต้องเห็นก่อนจับน้อง — โน้ตลับร้านอยู่ในนี้ด้วย
     // จึงแนบเฉพาะฝั่งหลังบ้าน (allCustomers ว่างเสมอเมื่อเป็นแอปลูกค้า)
-    const cat = customer?.cats.find((c) => c.name === b.catName);
+    // ชื่อน้องในนัดอาจต่างจากในบัญชีนิดหน่อย (เว้นวรรค / มี-ไม่มี "น้อง") — จับคู่แบบเดียวกับคำตอบฟอร์ม
+    const catKey = catNameKey(b.catName || "");
+    const bare = (n: string) => catNameKey(n).replace(/^น้อง/, "");
+    const cat =
+      customer?.cats.find((c) => c.name === b.catName) ||
+      customer?.cats.find((c) => catNameKey(c.name) === catKey) ||
+      (bare(b.catName || "") ? customer?.cats.find((c) => bare(c.name) === bare(b.catName || "")) : undefined);
     return {
       ...toBooking(b),
       // เวลาที่ลงนัด — ใช้แยกอาบน้ำที่เพิ่มทีหลัง (หลังปิดบิลค่าห้องแล้ว) ออกเป็นบิลของตัวเอง
@@ -188,6 +195,8 @@ export async function GET(req: NextRequest) {
       catMedical: cat?.medical || undefined,
       catStaffNote: cat?.staffNote || undefined,
       catPrivateNote: cat?.staffPrivateNote || undefined,
+      catSeizure: cat?.seizureHistory || undefined,
+      catAllergy: cat?.allergy || undefined,
     };
   });
   if (lineUserId && !staff) {

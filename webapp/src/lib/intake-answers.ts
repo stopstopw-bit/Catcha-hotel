@@ -62,7 +62,8 @@ function formSection(
   form: "groom" | "stay",
   title: string,
   raw: string | undefined,
-  cfg: Awaited<ReturnType<typeof getSiteConfig>>
+  cfg: Awaited<ReturnType<typeof getSiteConfig>>,
+  cat?: CatRecord
 ): IntakeSection {
   const info = parseGroomInfo(raw);
   if (!info) return { form, title, empty: true, rows: [] };
@@ -72,12 +73,26 @@ function formSection(
   // ข้อที่ซ่อนตามคำตอบ (อาบครั้งแรก → ไม่ถามวิธีเป่าขน) ไม่ต้องขึ้นว่า "ยังไม่ตอบ"
   const fields = [...current, ...extra].filter((f) => !groomFieldHidden(f.key, info));
   const required = new Set(fields.filter((f) => f.required).map((f) => f.label));
-  const rows = Object.entries(groomInfoSummary(info, fields)).map(([label, v]) => ({
-    label,
-    value: v === "-" ? UNANSWERED : v,
-    answered: v !== "-",
-    required: required.has(label) || undefined,
-  }));
+  // ฟอร์มไม่ถามซ้ำข้อที่ลูกค้าตอบไว้ตอนสมัคร (โรคประจำตัว / การแพ้) → เติมคำตอบจากหน้าสมัคร
+  // แทนคำว่า "ยังไม่ได้ตอบ" · ร้านปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์ (catHealthTags)
+  const fromSignup: Record<string, string> = {};
+  if (cat && isFeatureOn(cfg, "catHealthTags")) {
+    const fill = (key: string, v?: string) => {
+      const label = fields.find((f) => f.key === key)?.label;
+      if (label && String(v || "").trim()) fromSignup[label] = `${String(v).trim()} (จากหน้าสมัคร)`;
+    };
+    fill("medical", cat.medical);
+    fill("allergy", cat.allergy);
+  }
+  const rows = Object.entries(groomInfoSummary(info, fields)).map(([label, v]) => {
+    const signup = v === "-" ? fromSignup[label] : undefined;
+    return {
+      label,
+      value: signup || (v === "-" ? UNANSWERED : v),
+      answered: v !== "-" || !!signup,
+      required: required.has(label) || undefined,
+    };
+  });
   return {
     form,
     title,
@@ -99,15 +114,15 @@ export async function bookingIntakeAnswers(
   const groomOn = isFeatureOn(cfg, "groomInfo");
   const stayOn = isFeatureOn(cfg, "stayInfo");
   if (b.service === "room") {
-    if (stayOn) sections.push(formSection("stay", "ข้อมูลก่อนเข้าพัก", cat?.stayInfo, cfg));
+    if (stayOn) sections.push(formSection("stay", "ข้อมูลก่อนเข้าพัก", cat?.stayInfo, cfg, cat));
     // เข้าพัก + อาบก่อนกลับ → คำตอบส่วนอาบน้ำด้วย
     if (groomOn) {
       const list = opts?.list ?? (await listBookings());
       const hasBath = list.some((g) => g.service === "groom" && stayForGroom(g, list)?.id === b.id);
-      if (hasBath) sections.push(formSection("groom", "ประวัติก่อนอาบน้ำ", cat?.groomHealthInfo, cfg));
+      if (hasBath) sections.push(formSection("groom", "ประวัติก่อนอาบน้ำ", cat?.groomHealthInfo, cfg, cat));
     }
   } else if (groomOn) {
-    sections.push(formSection("groom", "ประวัติก่อนอาบน้ำ", cat?.groomHealthInfo, cfg));
+    sections.push(formSection("groom", "ประวัติก่อนอาบน้ำ", cat?.groomHealthInfo, cfg, cat));
   }
 
   // ข้อมูลสุขภาพที่ลูกค้าตอบไว้ตอนสมัคร — ฟอร์มก่อนเข้าพักไม่ถามซ้ำ จึงต้องโชว์ตรงนี้ด้วย
@@ -118,7 +133,12 @@ export async function bookingIntakeAnswers(
   ]
     .filter(([, v]) => String(v || "").trim())
     .map(([label, v]) => ({ label: String(label), value: String(v).trim(), answered: true }));
-  if (signup.length) sections.push({ form: "signup", title: "สุขภาพ (จากหน้าสมัคร)", rows: signup });
+  if (signup.length) {
+    const sec: IntakeSection = { form: "signup", title: "สุขภาพ (จากหน้าสมัคร)", rows: signup };
+    // เรื่องความปลอดภัย (ชัก/แพ้/โรค) ขึ้นก่อนฟอร์มอื่น เมื่อร้านเปิดฟีเจอร์นี้
+    if (isFeatureOn(cfg, "catHealthTags")) sections.unshift(sec);
+    else sections.push(sec);
+  }
 
   return {
     catName: String(b.catName || cat?.name || "-"),
