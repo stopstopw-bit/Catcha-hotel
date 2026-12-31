@@ -86,6 +86,10 @@ export const STAY_FIELDS_EN: Record<string, FieldEn> = {
   },
   litter: { label: "Litter used / toilet habits we should know", placeholder: "e.g. tofu litter, normal toilet habits" },
   vaccinated: { label: "Is your cat fully vaccinated?", options: VACCINE },
+  heat: {
+    label: "Your cat isn't spayed/neutered yet — is your cat in heat right now?",
+    options: { no: "😺 No signs", yes: "💕 In heat now", unsure: "❓ Not sure" },
+  },
   medical: {
     label: "Health conditions / medication (leave blank if none)",
     placeholder: "e.g. kidney medicine morning and evening after meals",

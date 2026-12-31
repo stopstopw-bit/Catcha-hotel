@@ -85,6 +85,20 @@ export const STAY_FORM_DEFAULTS: GroomField[] = [
     ],
   },
   {
+    // ถามเฉพาะน้องที่ตอบตอนสมัครว่า "ยังไม่ทำหมัน" (เจ้าของขอ 2026-12-31) — ร้านแก้คำถาม/ตัวเลือก/ปิดได้ในหลังบ้าน
+    key: "heat",
+    type: "single",
+    label: "น้องยังไม่ได้ทำหมัน ช่วงนี้มีอาการติดสัดไหมคะ",
+    required: true,
+    enabled: true,
+    adminNote: "ถามเฉพาะน้องที่ลูกค้าตอบไว้ว่ายังไม่ทำหมัน",
+    options: [
+      { key: "no", label: "😺 ไม่มีอาการ" },
+      { key: "yes", label: "💕 มีอาการติดสัดอยู่" },
+      { key: "unsure", label: "❓ ไม่แน่ใจ" },
+    ],
+  },
+  {
     key: "medical",
     type: "textarea",
     label: "โรคประจำตัว / ยาที่ต้องกิน (ถ้าไม่มีเว้นว่างได้)",
@@ -103,6 +117,13 @@ export const STAY_FORM_DEFAULTS: GroomField[] = [
     options: [],
   },
 ];
+
+/**
+ * ข้อที่ไม่ถามน้องตัวนี้ — "ติดสัดไหม" ถามเฉพาะตัวที่ตอบไว้ชัดว่ายังไม่ทำหมัน (ทำหมันแล้ว / ยังไม่ตอบ = ไม่ถาม)
+ */
+export function stayFieldHidden(key: string, cat: { neutered?: boolean | null } | null | undefined): boolean {
+  return key === "heat" && cat?.neutered !== false;
+}
 
 /**
  * เข้าพัก + อาบก่อนกลับ = ฟอร์มเดียว: คำถามอาบน้ำที่ซ้ำกับฟอร์มเข้าพักไม่ถามซ้ำ

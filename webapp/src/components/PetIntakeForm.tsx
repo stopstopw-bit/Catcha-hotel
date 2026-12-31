@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useLiff } from "@/components/LiffProvider";
 import { useConfig } from "@/components/ConfigProvider";
 import { groomFieldHidden, isOtherOption, otherTextKey, pickedOther, resolveGroomForm, type GroomField } from "@/lib/groom-form";
-import { combinedBathFields, combinedBathHidden, resolveStayForm } from "@/lib/stay-form";
+import { combinedBathFields, combinedBathHidden, resolveStayForm, stayFieldHidden } from "@/lib/stay-form";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { BTN_PRIMARY, PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/ui";
@@ -37,6 +37,8 @@ type CatForm = {
   bath: boolean;
   /** ตอบประวัติการแพ้ไว้แล้วตอนสมัคร — ส่วนอาบน้ำไม่ถาม "แพ้อะไรไหม" ซ้ำ */
   knownAllergy: boolean;
+  /** ตอบตอนสมัครว่ายังไม่ทำหมัน — ฟอร์มก่อนเข้าพักถาม "ติดสัดไหม" (ตัวอื่นไม่ถาม) */
+  notNeutered: boolean;
   /** น้องตัวอื่นในบ้านที่เคยกรอกไว้ (จากเซิร์ฟเวอร์) — เลือก "การดูแลเหมือนน้อง…" ได้ */
   siblings: SameCareSibling[];
   /** กด "เหมือนน้อง X" อยู่ — ชื่อน้องต้นแบบ + คำตอบก่อนคัดลอก (กดยกเลิกแล้วคืนค่าเดิม) */
@@ -187,11 +189,13 @@ export function PetIntakeForm({ staff }: { staff?: StaffFill } = {}) {
     );
 
   const fieldsFor = (f: CatForm) => {
+    // ฟอร์มก่อนเข้าพัก: "ติดสัดไหม" ถามเฉพาะตัวที่ยังไม่ทำหมัน
+    const stayOwn = isStay ? fields.filter((fd) => !stayFieldHidden(fd.key, { neutered: f.notNeutered ? false : undefined })) : fields;
     // ฟอร์มก่อนอาบน้ำ: ตอบว่าอาบครั้งแรก → ไม่ถามวิธีเป่าขน
-    if (!f.bath) return isStay ? fields : fields.filter((fd) => !groomFieldHidden(fd.key, f.answers));
+    if (!f.bath) return isStay ? stayOwn : fields.filter((fd) => !groomFieldHidden(fd.key, f.answers));
     const ba = bathAnswersOf(f);
     return [
-      ...fields,
+      ...stayOwn,
       ...bathFieldsFor(f.knownAllergy).filter((fd) => !combinedBathHidden(fd.key.slice(BATH_PREFIX.length), ba)),
     ];
   };
@@ -241,6 +245,7 @@ export function PetIntakeForm({ staff }: { staff?: StaffFill } = {}) {
             skip: stay && d.knownMedical ? ["medical"] : [],
             bath,
             knownAllergy: !!d.knownAllergy,
+            notNeutered: d.notNeutered === true,
             siblings: Array.isArray(d.siblings) ? d.siblings : [],
           });
         });
