@@ -13,7 +13,7 @@ import {
 import { isFeatureOn } from "@/lib/features";
 import { groomInfoSummary, parseGroomInfo } from "@/lib/groom-info";
 import { groomFieldHidden, resolveGroomForm, type GroomField } from "@/lib/groom-form";
-import { resolveStayForm, STAY_FORM_DEFAULTS } from "@/lib/stay-form";
+import { resolveStayForm, STAY_FORM_DEFAULTS, stayFieldHidden } from "@/lib/stay-form";
 
 function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -71,7 +71,10 @@ function formSection(
   const current: GroomField[] = form === "stay" ? resolveStayForm(cfg.stayForm) : resolveGroomForm(cfg.groomForm);
   const extra = form === "stay" ? STAY_FORM_DEFAULTS.filter((f) => f.key in info && !current.some((c) => c.key === f.key)) : [];
   // ข้อที่ซ่อนตามคำตอบ (อาบครั้งแรก → ไม่ถามวิธีเป่าขน) ไม่ต้องขึ้นว่า "ยังไม่ตอบ"
-  const fields = [...current, ...extra].filter((f) => !groomFieldHidden(f.key, info));
+  // "ติดสัดไหม" ถามเฉพาะตัวที่ยังไม่ทำหมัน — ตัวอื่นไม่ต้องขึ้นว่า "ยังไม่ตอบ"
+  const fields = [...current, ...extra].filter(
+    (f) => !groomFieldHidden(f.key, info) && !(form === "stay" && !(f.key in info) && stayFieldHidden(f.key, cat))
+  );
   const required = new Set(fields.filter((f) => f.required).map((f) => f.label));
   // ฟอร์มไม่ถามซ้ำข้อที่ลูกค้าตอบไว้ตอนสมัคร (โรคประจำตัว / การแพ้) → เติมคำตอบจากหน้าสมัคร
   // แทนคำว่า "ยังไม่ได้ตอบ" · ร้านปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์ (catHealthTags)

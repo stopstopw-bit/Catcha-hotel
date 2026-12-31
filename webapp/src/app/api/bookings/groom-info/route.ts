@@ -18,7 +18,7 @@ import { parseGroomInfo, groomInfoSummary, sanitizeIntakeInfo } from "@/lib/groo
 import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
 import { groomFieldHidden, resolveGroomForm } from "@/lib/groom-form";
-import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathFields, combinedBathToGroom, resolveStayForm } from "@/lib/stay-form";
+import { BATH_SHARED_WITH_STAY, COMBINED_BATH_DERIVED, combinedBathFields, combinedBathToGroom, resolveStayForm, stayFieldHidden } from "@/lib/stay-form";
 import { householdSameCare } from "@/lib/same-care";
 import { requireCustomerSession, noCustomerSessionResponse } from "@/lib/customer-session";
 import { catNameKey } from "@/lib/cat-name-replace";
@@ -104,6 +104,8 @@ async function getHandler(req: NextRequest) {
     knownMedical: Boolean(t.cat?.medical?.trim()),
     // ตอบประวัติการแพ้ไว้แล้วตอนสมัคร → ส่วนอาบน้ำของฟอร์มรวมไม่ถามซ้ำ
     knownAllergy: Boolean(t.cat?.allergy?.trim()),
+    // ตอบตอนสมัครว่ายังไม่ทำหมัน → ฟอร์มก่อนเข้าพักถาม "ติดสัดไหม"
+    notNeutered: t.cat?.neutered === false,
     withBath: await needsBathPart(t, session.lineUserId),
     // น้องตัวอื่นในบ้านที่กรอกไว้แล้ว → ติ๊ก "การดูแลเหมือนน้อง…" ได้ (ร้านปิดได้ / เลือกข้อที่คัดลอกได้เอง)
     siblings: t.kind === "stay" && t.me ? await siblingsFor(t.me, t.cat?.id) : [],
@@ -156,6 +158,8 @@ async function postHandler(req: NextRequest) {
   const payload = sanitizeIntakeInfo(fields, info);
   // อาบครั้งแรก → ไม่เก็บคำตอบวิธีเป่าขน (ข้อนี้ถูกซ่อนในฟอร์ม อาจมีค่าเก่าค้าง)
   if (t.kind !== "stay") for (const f of fields) if (groomFieldHidden(f.key, payload)) delete payload[f.key];
+  // ทำหมันแล้ว / ยังไม่ตอบเรื่องทำหมัน → ไม่เก็บคำตอบ "ติดสัดไหม" (ข้อนี้ไม่ได้ถาม)
+  if (t.kind === "stay") for (const f of fields) if (stayFieldHidden(f.key, t.cat)) delete payload[f.key];
   // ฟอร์มรวม เข้าพัก + อาบก่อนกลับ — ส่วนอาบน้ำเก็บเป็นประวัติอาบน้ำของน้องด้วย
   const groomFields = resolveGroomForm(cfg.groomForm);
   const groomPayload =
@@ -208,7 +212,7 @@ async function postHandler(req: NextRequest) {
         ลูกค้า: customerName,
         // บอกว่าเป็นของนัดไหน — ลูกค้ากรอกล่วงหน้าได้ (คิวของฉัน › ทำต่อเลย) ร้านจะได้ไม่งงว่านัดอะไร
         ...whenLine(t.booking),
-        ...groomInfoSummary(payload, fields),
+        ...groomInfoSummary(payload, t.kind === "stay" ? fields.filter((f) => !stayFieldHidden(f.key, t.cat)) : fields),
         // ข้อที่ถามครั้งเดียวขึ้นแล้วด้านบน — ไม่ซ้ำ
         ...(groomPayload
           ? groomInfoSummary(groomPayload, groomFields.filter((f) => !(f.key in BATH_SHARED_WITH_STAY) && !COMBINED_BATH_DERIVED.includes(f.key)))

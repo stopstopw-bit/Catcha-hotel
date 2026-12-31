@@ -8,7 +8,7 @@ import { getSiteConfig } from "@/lib/config-store";
 import { isFeatureOn } from "@/lib/features";
 import { parseGroomInfo, groomInfoSummary, sanitizeIntakeInfo } from "@/lib/groom-info";
 import { groomFieldHidden, resolveGroomForm } from "@/lib/groom-form";
-import { combinedBathFields, resolveStayForm } from "@/lib/stay-form";
+import { combinedBathFields, resolveStayForm, stayFieldHidden } from "@/lib/stay-form";
 import { householdSameCare } from "@/lib/same-care";
 import { formatBookingTelegram } from "@/lib/telegram";
 import { sendTelegramLater } from "@/lib/after-response";
@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
     info: parseGroomInfo(stored),
     knownMedical: Boolean(t.cat.medical?.trim()),
     knownAllergy: Boolean(t.cat.allergy?.trim()),
+    notNeutered: t.cat.neutered === false,
     withBath: false,
     siblings: kind === "stay" ? await siblingsFor(t.c.cats, t.cat.id) : [],
   });
@@ -80,6 +81,8 @@ export async function POST(req: NextRequest) {
   const payload: Record<string, unknown> = { ...sanitizeIntakeInfo(fields, body.info || {}), filledBy: "staff" };
   // อาบครั้งแรก → ไม่เก็บคำตอบวิธีเป่าขน (ข้อนี้ถูกซ่อนในฟอร์ม)
   if (kind === "groom") for (const f of fields) if (groomFieldHidden(f.key, payload)) delete payload[f.key];
+  // ทำหมันแล้ว / ยังไม่ตอบเรื่องทำหมัน → ไม่ถาม "ติดสัดไหม"
+  if (kind === "stay") for (const f of fields) if (stayFieldHidden(f.key, t.cat)) delete payload[f.key];
   let res: { ok: boolean; error?: string };
   if (kind === "stay") {
     // เก็บข้อมูลยาเห็บหมัด (การ์ดอัปเดตยาเห็บหมัด / รูปหลักฐาน) ไว้ต่อ ไม่ให้หายตอนกรอกฟอร์มนี้
@@ -99,7 +102,7 @@ export async function POST(req: NextRequest) {
     sendTelegramLater(
       formatBookingTelegram(
         kind === "stay" ? "🏠 ข้อมูลน้องก่อนเข้าพัก (ร้านกรอกให้)" : "🩺 ประวัติน้องก่อนอาบน้ำ (ร้านกรอกให้)",
-        { น้อง: t.cat.name, ลูกค้า: t.c.name || "-", ...groomInfoSummary(payload, fields) }
+        { น้อง: t.cat.name, ลูกค้า: t.c.name || "-", ...groomInfoSummary(payload, kind === "stay" ? fields.filter((f) => !stayFieldHidden(f.key, t.cat)) : fields) }
       )
     );
   }
