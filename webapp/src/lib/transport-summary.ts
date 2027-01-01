@@ -3,6 +3,10 @@ import { listCustomers } from "./customers-store";
 import { bookingMatchesCustomer } from "./booking-customer-match";
 import { groupBookings, groupCatNames } from "./booking-group";
 import { hasTransport } from "./transport";
+import { getSiteConfig } from "./config-store";
+import { isFeatureOn } from "./features";
+import { loadBelongings } from "./belongings";
+import { belongingsFor, belongingsSummary, hasBelongings, type BelongingsEntry } from "./belongings-shared";
 
 /**
  * สรุปรายการรับ-ส่งน้องของวันหนึ่ง ส่งเข้า Telegram ให้คนขับ/พนักงาน
@@ -104,6 +108,11 @@ export async function buildTransportSummaryMessage(
   const phoneOf = (b: StoredBooking) =>
     customers.find((c) => bookingMatchesCustomer(b, c))?.phone;
 
+  // ของฝากลูกค้าที่ต้องเอาไปคืนพร้อมน้อง (ร้านปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์)
+  const belongings: BelongingsEntry[] = isFeatureOn(await getSiteConfig().catch(() => null), "belongings")
+    ? await loadBelongings().catch(() => [])
+    : [];
+
   const pickups = trips.filter((t) => t.kind === "pickup").length;
   const lines = [
     `<b>${esc(heading)}</b>`,
@@ -124,6 +133,12 @@ export async function buildTransportSummaryMessage(
     if (t?.mapUrl) out.push(`   📍 <a href="${escAttr(t.mapUrl)}">เปิด Google Maps</a>`);
     else out.push("   ⚠️ ลูกค้ายังไม่ส่งพิกัด");
     if (t?.address) out.push(`   🏠 ${esc(t.address)}`);
+    if (trip.kind === "dropoff") {
+      const be = belongingsFor(belongings, trip.group.map((b) => b.id));
+      if (hasBelongings(be) && !be!.returnedAt) {
+        out.push(`   🎒 <b>อย่าลืมของฝาก:</b> ${esc(belongingsSummary(be!))}${be!.photos.length ? ` (มีรูป ${be!.photos.length} รูปบนการ์ดนัด)` : ""}`);
+      }
+    }
     lines.push(out.join("\n"));
   });
 

@@ -34,6 +34,7 @@ import {
 import { GROOM_EXTRA_CARDS, groomCardsOf } from "@/lib/intake-rules";
 import { REFERRAL_DEFAULT, referralReward } from "@/lib/referral";
 import { NumInput } from "@/components/NumInput";
+import { resolveBelongings } from "@/lib/belongings-shared";
 import { defaultEnPoster, ROOM_EN_POSTERS } from "@/lib/en-posters";
 import { AI_CHAT_FACTS_DEFAULT } from "@/lib/ai-chat-defaults";
 import { BUILT_IN_REWARD_IMAGES, DEFAULT_POINTS_DISCOUNT_LABEL, rewardImageUrl } from "@/lib/points-reward";
@@ -318,7 +319,10 @@ export default function SettingsPage() {
         <AiChatTab config={config} saving={saving} onSave={save} />
       )}
       {tab === "lists" && (
-        <ListsTab config={config} saving={saving} onSave={save} />
+        <div className="space-y-4">
+          <ListsTab config={config} saving={saving} onSave={save} />
+          <BelongingsSettings config={config} saving={saving} onSave={save} />
+        </div>
       )}
       {tab === "rooms" && (
         <RoomsTab config={config} saving={saving} onSave={save} />
@@ -3221,6 +3225,79 @@ function ListsTab({
         rows={5}
       />
 
+      <SaveBtn saving={saving} />
+    </form>
+  );
+}
+
+/** ของฝากลูกค้า — ปุ่มลัดชื่อของ + การแจ้งเตือน (เปิด/ปิดทั้งเรื่องที่ เปิด/ปิดฟีเจอร์) */
+function BelongingsSettings({
+  config,
+  saving,
+  onSave,
+}: {
+  config: SiteConfig;
+  saving: boolean;
+  onSave: (p: Partial<SiteConfig>) => void;
+}) {
+  const init = () => {
+    const r = resolveBelongings(config.belongings);
+    return { ...r, chipsText: r.chips.join("\n") };
+  };
+  const [form, setForm] = useState(init);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setForm(init()), [config.belongings]);
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const on = isFeatureOn(config, "belongings");
+
+  return (
+    <form
+      className="space-y-2 rounded-catcha bg-card p-4 shadow-catcha-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const { chipsText, ...rest } = form;
+        onSave({
+          belongings: {
+            ...rest,
+            chips: chipsText.split("\n").map((s) => s.trim()).filter(Boolean),
+          },
+        });
+      }}
+    >
+      <p className="text-xs font-extrabold text-catcha-chocolate">🎒 ของฝากลูกค้า (ถ่ายรูป + เช็กคืนของ)</p>
+      {!on && (
+        <p className="rounded-catcha-sm bg-wait/10 px-3 py-2 text-[11px] font-bold text-wait">
+          ตอนนี้ปิดอยู่ — เปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์ › ของฝากลูกค้า
+        </p>
+      )}
+      <TextAreaField
+        label="ปุ่มลัดชื่อของ — 1 บรรทัด = 1 อย่าง (แตะเลือกบนการ์ดนัด ไม่ต้องพิมพ์)"
+        value={form.chipsText}
+        onChange={(v) => set({ chipsText: v })}
+        rows={6}
+        hint="ลบหมด = ไม่มีปุ่มลัด ถ่ายรูปอย่างเดียวก็ได้"
+      />
+      <Toggle label="ใช้กับนัดอาบน้ำด้วย (ปกติใช้แค่เข้าพัก)" checked={form.groom} onChange={(v) => set({ groom: v })} />
+      <Toggle
+        label="ส่งรูปของฝากเข้า Telegram ทันทีที่ถ่าย"
+        checked={form.telegramOnSave}
+        onChange={(v) => set({ telegramOnSave: v })}
+      />
+      <Toggle
+        label="แจ้ง Telegram ตอนกด &quot;คืนครบแล้ว&quot;"
+        checked={form.telegramOnReturn}
+        onChange={(v) => set({ telegramOnReturn: v })}
+      />
+      <Toggle
+        label="สรุปเช้า Telegram: บ้านที่ต้องคืนของวันนี้ (พร้อมรูป) + บ้านที่กลับแล้วแต่ยังไม่กดคืน"
+        checked={form.morningReminder}
+        onChange={(v) => set({ morningReminder: v })}
+      />
+      <Toggle
+        label="ลูกค้าวันนี้: เตือนให้ถ่ายรูปของตอนรับน้อง"
+        checked={form.checkinTodo}
+        onChange={(v) => set({ checkinTodo: v })}
+      />
       <SaveBtn saving={saving} />
     </form>
   );
