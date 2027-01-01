@@ -9,6 +9,8 @@ import { Avatar, EmptyState, MoreMenu, Segmented } from "@/components/ui";
 import { BookingEditModal, type EditableBooking } from "@/components/BookingEditModal";
 import { CustomerSendButtons } from "@/components/CustomerSendButtons";
 import { StayNoteBox } from "@/components/StayNoteBox";
+import { BelongingsBox, useBelongings } from "@/components/BelongingsBox";
+import { belongingsFor, hasBelongings, resolveBelongings } from "@/lib/belongings-shared";
 import { VaccinePhotosAdmin } from "@/components/VaccinePhotosAdmin";
 import { IntakeAnswers } from "@/components/IntakeAnswers";
 import { INVOICE_CHANGED_EVENT, InvoiceActionButtons } from "@/components/InvoiceActionButtons";
@@ -1239,6 +1241,10 @@ export function BookingCalendar() {
   // ไทม์ไลน์สถานะบนการ์ดนัด (ร้านปิด/เปลี่ยนชื่อขั้นได้ใน ตั้งค่า › เปิด/ปิดฟีเจอร์)
   const timelineOn = isFeatureOn(shopConfig, "bookingTimeline");
   const healthTagsOn = isFeatureOn(shopConfig, "catHealthTags");
+  // ของฝากลูกค้า (ถ่ายรูปวันรับ + กดคืนครบวันกลับ) — ปิด/ตั้งปุ่มลัดได้ใน ตั้งค่า
+  const belongingsOn = isFeatureOn(shopConfig, "belongings");
+  const belongingsCfg = resolveBelongings(shopConfig?.belongings);
+  const belongingsAll = useBelongings();
   const timelineCfg = shopConfig?.bookingTimeline;
   const missingBath = useMemo(
     () => (bathCheckOn ? bathsMissingFromBill(liveBookings, billList as BathBillLike[]) : new Map<string, number>()),
@@ -2758,6 +2764,15 @@ export function BookingCalendar() {
                       <p className="min-w-0 break-words text-sm font-extrabold text-catcha-chocolate">
                         <CustomerLink customerId={b.customerId}>{b.customerName}</CustomerLink>
                       </p>
+                      {belongingsOn &&
+                        (() => {
+                          const be = belongingsAll ? belongingsFor(belongingsAll, group.map((x) => x.id)) : undefined;
+                          return hasBelongings(be) && !be!.returnedAt ? (
+                            <span className="ml-auto shrink-0 rounded-full bg-wait px-2 py-0.5 text-[10px] font-bold text-white">
+                              🎒 ของฝาก
+                            </span>
+                          ) : null;
+                        })()}
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                           caseDone || stage === "done"
@@ -2881,6 +2896,10 @@ export function BookingCalendar() {
                 <CatTags group={group} health={healthTagsOn} />
                 {/* โน้ตของบ้านนี้เฉพาะรอบนี้ + เตือนโน้ตรอบที่แล้ว (อาบก่อนกลับระหว่างพักใช้โน้ตของการเข้าพัก) */}
                 {(b.service === "room" || !stayForGroom(b, liveBookings)) && <StayNoteBox group={group} />}
+                {belongingsOn &&
+                  (b.service === "room" || (belongingsCfg.groom && !stayForGroom(b, liveBookings))) && (
+                    <BelongingsBox group={group} today={today} chips={belongingsCfg.chips} />
+                  )}
                 {/* อาบก่อนกลับระหว่างเข้าพัก ใช้ข้อตกลง/สมุดวัคซีนของการเข้าพัก — ไม่ซ้ำแถวที่นี่ */}
                 {(b.service === "room" || !stayForGroom(b, liveBookings)) &&
                   (b.consentAcceptedAt ? (

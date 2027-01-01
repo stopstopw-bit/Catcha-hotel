@@ -1,5 +1,6 @@
 import type { FormCardImagesConfig, FormPostersConfig } from "./form-posters";
 import type { CareSheetConfig } from "./care-sheet";
+import type { BelongingsConfig } from "./belongings-shared";
 import type { RoomType } from "./business";
 import type { GroomFormConfig } from "./groom-form";
 import type { RegisterFormConfig } from "./register-form";
@@ -346,4 +347,6 @@ export type SiteConfig = {
   formCardImages?: FormCardImagesConfig;
   /** ใบเช็กลิสต์ดูแลน้องรายวัน (พิมพ์ติดหน้าห้อง) — มื้อ รอบขับถ่าย ช่องเพิ่ม ตั้งเองได้ในหน้าพิมพ์เช็กลิสต์ */
   careSheet?: CareSheetConfig;
+  /** ของฝากลูกค้า — ปุ่มลัดชื่อของ + การแจ้งเตือน ตั้งเองได้ที่ ตั้งค่า › รายการ */
+  belongings?: BelongingsConfig;
 };

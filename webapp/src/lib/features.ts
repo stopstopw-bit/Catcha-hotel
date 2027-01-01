@@ -43,7 +43,8 @@ export type FeatureKey =
   | "bathBillCheck"
   | "bookingTimeline"
   | "billBundle"
-  | "catHealthTags";
+  | "catHealthTags"
+  | "belongings";
 
 export type FeatureDef = {
   key: FeatureKey;
@@ -331,6 +332,12 @@ export const FEATURES: FeatureDef[] = [
     key: "catHealthTags",
     label: "ข้อมูลสุขภาพจากหน้าสมัครบนนัด",
     hint: "โรคประจำตัว ประวัติชัก/ช็อค และการแพ้ที่ลูกค้ากรอกตอนสมัคร ขึ้นเป็นป้ายบนการ์ดนัด และเติมในคำตอบก่อนเข้าพัก/ก่อนอาบน้ำ (ไม่ขึ้นว่า \"ยังไม่ได้ตอบ\")",
+    group: "หลังร้าน",
+  },
+  {
+    key: "belongings",
+    label: "ของฝากลูกค้า (ถ่ายรูป + เช็กคืนของ)",
+    hint: "วันรับน้องถ่ายรูปของที่ลูกค้าฝากมา (หวี ของเล่น ผ้าห่ม …) บนการ์ดนัด · วันกลับกด \"คืนครบแล้ว\" · ยังไม่คืนขึ้นป้ายส้ม และส่งรูปเข้า Telegram · ตั้งปุ่มลัดชื่อของ/การแจ้งเตือนที่ ตั้งค่า › รายการ",
     group: "หลังร้าน",
   },
 ];
