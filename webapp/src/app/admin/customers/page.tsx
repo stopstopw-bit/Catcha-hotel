@@ -3361,6 +3361,10 @@ export default function CustomersPage() {
     }
   };
 
+  const onRemovePhoto = async (cat: CatRecord) => {
+    await saveCat(cat.id, { photoDataUrl: "" });
+  };
+
   if (selected) {
     const c = selected.customer;
     return (
@@ -3411,7 +3415,7 @@ export default function CustomersPage() {
             <div key={cat.id} className="rounded-catcha bg-card shadow-catcha-sm">
               <div className="flex items-center gap-3 p-4 pb-3">
                 {/* แตะรูปเพื่อดูเต็มจอ · ปุ่มกล้องเพื่อเปลี่ยนรูป (ลูกค้าเห็นในแอปด้วย) */}
-                <CatPhoto src={cat.photoDataUrl} name={cat.name} size={72} onPick={(f) => onPhoto(cat, f)} />
+                <CatPhoto src={cat.photoDataUrl} name={cat.name} size={72} onPick={(f) => onPhoto(cat, f)} onRemove={() => onRemovePhoto(cat)} />
                 <label className="block min-w-0 flex-1 text-[11px] font-bold text-brown-soft">
                   <span className="mb-1 block">ชื่อน้องแมว</span>
                   <input
