@@ -24,6 +24,8 @@ type Kind = "groom" | "stay";
  * POST { customerId, catId, kind, info } → บันทึก
  * POST { action: "flea", customerId, catId, method, date, photos? } → อัปเดตยาเห็บหมัดแทนลูกค้า
  * POST { action: "idcard", customerId, image } → แนบบัตรประชาชนแทนลูกค้า (รูปขีดทับมาจากเครื่องแล้ว)
+ * POST { action: "idcard_remove", customerId } → ลบรูปบัตรประชาชน (แนบผิด/ลูกค้าขอลบ)
+ * POST { action: "flea_photo_remove", customerId, catId, url } → ลบรูปหลักฐานยาเห็บหมัดรูปเดียว
  */
 async function target(customerId: string, catId: string) {
   const c = customerId ? await getCustomer(customerId) : undefined;
@@ -67,6 +69,8 @@ export async function POST(req: NextRequest) {
   if (!(await getSessionFrom(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   if (body.action === "idcard") return saveIdCard(body);
+  if (body.action === "idcard_remove") return removeIdCard(body);
+  if (body.action === "flea_photo_remove") return removeFleaPhoto(body);
   if (body.action === "flea") return saveFlea(body);
   const kind: Kind = body.kind === "stay" ? "stay" : "groom";
   const t = await target(String(body.customerId || ""), String(body.catId || ""));
@@ -120,6 +124,33 @@ async function saveIdCard(body: Record<string, unknown>) {
   const url = await uploadDataUrlToStorage(`id-cards/${c.id}-${Date.now()}`, image);
   const res = await setCustomerIdCard(c.id, url);
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}
+
+/** ลบรูปบัตรประชาชนของลูกค้า — ลูกค้าจะถูกขอแนบใหม่ตามปกติ (ขอครั้งเดียวต่อคน) */
+async function removeIdCard(body: Record<string, unknown>) {
+  const c = await getCustomer(String(body.customerId || ""));
+  if (!c) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const res = await setCustomerIdCard(c.id, null);
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}
+
+/** ลบรูปหลักฐานยาเห็บหมัดรูปเดียว (เก็บใน stayInfo.fleaPhotos ของน้อง) — ข้อมูลวิธี/วันที่ให้ยาคงเดิม */
+async function removeFleaPhoto(body: Record<string, unknown>) {
+  const t = await target(String(body.customerId || ""), String(body.catId || ""));
+  if (!t) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const url = String(body.url || "");
+  let info: Record<string, unknown> = {};
+  try {
+    info = t.cat.stayInfo ? (JSON.parse(t.cat.stayInfo) as Record<string, unknown>) : {};
+  } catch {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+  const photos = Array.isArray(info.fleaPhotos) ? info.fleaPhotos.map(String) : [];
+  if (!url || !photos.includes(url)) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const res = await setCatStayInfo(t.c.id, t.cat.id, JSON.stringify({ ...info, fleaPhotos: photos.filter((p) => p !== url) }));
+  if (!res.ok) return NextResponse.json({ error: "save failed" }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
 
