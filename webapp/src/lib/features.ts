@@ -33,6 +33,7 @@ export type FeatureKey =
   | "pos"
   | "finance"
   | "customerSpend"
+  | "customerAddress"
   | "tax"
   | "insights"
   | "birthdays"
@@ -227,6 +228,12 @@ export const FEATURES: FeatureDef[] = [
     label: "สรุปยอดจ่าย / ส่วนลด ในหน้าลูกค้า",
     hint: "การ์ดบอกว่าลูกค้าแต่ละคนจ่ายเข้าร้านไปทั้งหมดเท่าไหร่ ได้ส่วนลดไปเท่าไหร่ และใช้บริการอะไรไปบ้าง",
     group: "ขายและการเงิน",
+  },
+  {
+    key: "customerAddress",
+    label: "ที่อยู่ / Google Maps ในหน้าลูกค้า",
+    hint: "รวมที่อยู่ลูกค้า จุดรับ-ส่งของแต่ละนัด และที่อยู่ออกบิล ไว้ใต้เบอร์โทร พร้อมปุ่มเปิด Google Maps และก๊อป ร้านเพิ่ม/แก้ที่อยู่เองได้",
+    group: "หลังร้าน",
   },
   {
     key: "tax",

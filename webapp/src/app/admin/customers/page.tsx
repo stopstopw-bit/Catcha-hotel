@@ -15,6 +15,7 @@ import { TIER_LABELS, tierBadgeClass } from "@/lib/customer-tier";
 import { RegistrationQrSection } from "@/components/LineSetupSection";
 import { AddCustomerModal } from "@/components/AddCustomerModal";
 import { EditCustomerSheet } from "@/components/EditCustomerSheet";
+import { CustomerAddresses } from "@/components/CustomerAddresses";
 import { CatServiceHistory } from "@/components/CatServiceHistory";
 import { CustomerSpendSummary } from "@/components/CustomerSpendSummary";
 import type { HistoryBill } from "@/lib/cat-service-history";
@@ -1992,6 +1993,38 @@ function CustomerSummaryCard({
             </a>
           </li>
         )}
+        {isFeatureOn(siteConfig, "customerAddress") ? (
+          <CustomerAddresses
+            customerId={customer.id}
+            hasOwnAddress={!!(customer.address || customer.addressMapUrl)}
+            refreshKey={`${customer.updatedAt}|${customer.address || ""}|${customer.addressMapUrl || ""}`}
+            onEdit={() => setEditOpen(true)}
+            onSaved={onSaved}
+          />
+        ) : (
+          customer.address && (
+            <li className="flex items-start gap-2">
+              <Icon name="home" size={14} className="mt-px text-brown-faint" />
+              <span className="min-w-0 flex-1">
+                {customer.address}
+                {customer.addressMapUrl && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <a
+                      href={customer.addressMapUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-bold text-latte-deep underline"
+                    >
+                      แผนที่
+                    </a>
+                  </>
+                )}
+              </span>
+            </li>
+          )
+        )}
         {customer.email && (
           <li className="flex items-center gap-2">
             <Icon name="send" size={14} className="text-brown-faint" />
@@ -2008,28 +2041,6 @@ function CustomerSummaryCard({
           <li className="flex items-center gap-2">
             <Icon name="sparkle" size={14} className="text-brown-faint" />
             รู้จักจาก: {customer.referralSource}
-          </li>
-        )}
-        {customer.address && (
-          <li className="flex items-start gap-2">
-            <Icon name="home" size={14} className="mt-px text-brown-faint" />
-            <span className="min-w-0 flex-1">
-              {customer.address}
-              {customer.addressMapUrl && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <a
-                    href={customer.addressMapUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-bold text-latte-deep underline"
-                  >
-                    แผนที่
-                  </a>
-                </>
-              )}
-            </span>
           </li>
         )}
         <li className="flex items-center gap-2">
