@@ -31,7 +31,7 @@ import {
   type TimelineLabelKey,
   type TimelineStepKey,
 } from "@/lib/booking-timeline";
-import { GROOM_EXTRA_CARDS, groomCardsOf } from "@/lib/intake-rules";
+import { GROOM_EXTRA_CARDS, groomCardsOf, groomVaccineOnce } from "@/lib/intake-rules";
 import { REFERRAL_DEFAULT, referralReward } from "@/lib/referral";
 import { NumInput } from "@/components/NumInput";
 import { resolveBelongings } from "@/lib/belongings-shared";
@@ -2694,6 +2694,18 @@ function FeaturesTab({
                   <p className="-mt-1 pb-1 text-[10px] text-brown-faint">
                     {locked ? `ปิดอยู่เพราะปิด "${FEATURES.find((x) => x.key === f.requires)?.label}"` : f.hint}
                   </p>
+                  {f.key === "vaccine" && !locked && form.vaccine && (
+                    <div className="pb-2">
+                      <Toggle
+                        label="นัดอาบน้ำ: ขอสมุดวัคซีนครั้งเดียว (มีในบัญชีน้องแล้วไม่ขอซ้ำ)"
+                        checked={groomVaccineOnce({ intakeRules: rules })}
+                        onChange={(v) => setRules((r) => ({ ...r, groomVaccineOnce: v }))}
+                      />
+                      <p className="-mt-1 text-[10px] text-brown-faint">
+                        เปิด = น้องที่เคยส่งรูปสมุดวัคซีนแล้ว การ์ดขอข้อมูลและหน้าข้อตกลงอาบน้ำจะไม่ขอแนบอีก · ปิด = ขอทุกนัดอาบน้ำ · นัดเข้าพักขอทุกรอบเสมอ
+                      </p>
+                    </div>
+                  )}
                   {f.key === "fleaUpdate" && !locked && form.fleaUpdate && (
                     <div className="pb-2">
                       <p className="pb-1 text-[11px] font-bold text-brown-soft">รูปหลักฐาน (กล่องยา / ใบเสร็จ / สมุดหมอ)</p>

@@ -25,6 +25,7 @@ import {
   type StoredBooking,
 } from "@/lib/bookings-store";
 import { splitVaccinePhotos } from "@/lib/vaccine-photos";
+import { groomVaccineOnce } from "@/lib/intake-rules";
 import { AUTO_MESSAGE_TOPICS } from "@/lib/auto-messages";
 import { rescheduleGroup, type DatePatch } from "@/lib/stay-sync";
 import { bookingMatchesCustomer } from "@/lib/booking-customer-match";
@@ -217,7 +218,9 @@ export type BookingTodo = { info?: "stay" | "groom"; vaccine?: boolean; idcard?:
  */
 async function customerTodos(list: StoredBooking[], lineUserId: string) {
   const out = new Map<string, BookingTodo>();
-  const off = cardsOff(await getSiteConfig());
+  const siteCfg = await getSiteConfig();
+  const off = cardsOff(siteCfg);
+  const vaccineOnce = groomVaccineOnce(siteCfg);
   const today = bangkokToday();
   for (const b of list) {
     if (b.status !== "pending" && b.status !== "confirmed") continue;
@@ -231,7 +234,7 @@ async function customerTodos(list: StoredBooking[], lineUserId: string) {
         ? !st.stayInfo && !muted("stayInfo") && { info: "stay" as const }
         : !st.groomInfo && !muted("groomInfo") && { info: "groom" as const }),
       // สมุดวัคซีน: เข้าพักทุกรอบ · อาบน้ำครั้งเดียว (น้องมีสมุดในบัญชีแล้วไม่ขอ)
-      ...(!b.vaccinePhotoUrl && (room || !st.vaccine) && !muted("vaccine") && { vaccine: true }),
+      ...(!b.vaccinePhotoUrl && (room || !st.vaccine || !vaccineOnce) && !muted("vaccine") && { vaccine: true }),
       ...(room && !st.idCard && !muted("idcard") && { idcard: true }),
       ...(!b.consentAcceptedAt && !muted("consent") && { consent: true }),
     };
@@ -1122,7 +1125,8 @@ function groomInfoCardFor(
         let ask = household;
         if (part === "vaccine") {
           // เข้าพักขอทุกรอบ · อาบน้ำขอครั้งเดียว (น้องมีสมุดในบัญชีแล้วไม่ขอ)
-          const groomOnce = (x: StoredBooking, i: number) => x.service !== "room" && status[i]?.vaccine;
+          const groomOnce = (x: StoredBooking, i: number) =>
+            x.service !== "room" && groomVaccineOnce(cfg) && status[i]?.vaccine;
           ask = household.filter((x, i) => !x.vaccinePhotoUrl && !groomOnce(x, i));
           household.forEach((x, i) => {
             if (x.vaccinePhotoUrl) skipped.push(`${x.catName}: นัดนี้แนบสมุดวัคซีนแล้ว ไม่ขอซ้ำ`);

@@ -52,6 +52,7 @@ import { getAppUrlFromEnv } from "@/lib/telegram-config";
 import { bookingMatchesCustomer } from "@/lib/booking-customer-match";
 import { buildLiffUrl } from "@/lib/liff-urls";
 import { PROFILE_CHECK_DEFAULTS, fillCardText } from "@/lib/line-card-defaults";
+import { groomVaccineOnce } from "@/lib/intake-rules";
 
 function addDays(dateStr: string, n: number) {
   const dt = new Date(`${dateStr}T12:00:00Z`);
@@ -109,7 +110,7 @@ async function intakeCardsFor(
 
   // สมุดวัคซีน: เข้าพักขอทุกรอบ (วัคซีนหมดอายุได้) · อาบน้ำขอครั้งเดียว — น้องมีสมุดในบัญชีแล้วไม่ขออีก (เจ้าของสั่ง 2026-11-15)
   const needVaccine = group.filter(
-    (x, i) => !autoMuted(x, "vaccine") && !x.vaccinePhotoUrl && (mode === "room" || !status[i].vaccine)
+    (x, i) => !autoMuted(x, "vaccine") && !x.vaccinePhotoUrl && (mode === "room" || !status[i].vaccine || !groomVaccineOnce(cfg))
   );
   if (needVaccine.length > 0) {
     const url = await getPetDocsUrl(needVaccine.map((x) => x.id), "vaccine");

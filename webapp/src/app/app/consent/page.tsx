@@ -22,6 +22,7 @@ import { FLEA_LEGAL_NOTE_EN, FLEA_LEGAL_NOTE_TH, FLEA_PROOF_MAX, VACCINE_LEGAL_N
 import { ID_CARD_PURPOSE, watermarkIdCard } from "@/lib/id-card-watermark";
 import { customerFetch } from "@/lib/customer-fetch";
 import { isFeatureOn } from "@/lib/features";
+import { groomVaccineOnce } from "@/lib/intake-rules";
 import { bookingGroupKey, groupCatNames, stayForGroom } from "@/lib/booking-group";
 import { formatThaiDateShort, roomWithWord } from "@/lib/format-thai-date";
 import { useL } from "@/components/LocaleProvider";
@@ -35,6 +36,9 @@ type StayBooking = Booking & {
   careNote?: string;
   vaccinePhotoUrl?: string;
 };
+
+/** เทียบชื่อน้องระหว่างนัดกับบัญชีลูกค้า — ไม่สนช่องว่าง/ตัวพิมพ์ */
+const nameKey = (name: string) => name.normalize("NFC").replace(/\s+/g, "").toLowerCase();
 
 function SignaturePad({
   onChange,
@@ -158,6 +162,8 @@ function ConsentContent() {
   const [groupCats, setGroupCats] = useState<{ id: string; catName: string; hasVaccine: boolean }[]>([]);
   const [vaccineByCat, setVaccineByCat] = useState<Record<string, string[]>>({});
   const [vaccineUploading, setVaccineUploading] = useState("");
+  /** ชื่อน้อง (ตัดช่องว่าง/ตัวเล็ก) ที่มีรูปสมุดวัคซีนในบัญชีลูกค้าแล้ว */
+  const [catsWithVaccine, setCatsWithVaccine] = useState<string[]>([]);
   const [fleaTickTreated, setFleaTickTreated] = useState(false);
   const [idCardUrl, setIdCardUrl] = useState("");
   // แนบบัตรในหน้านี้รอบนี้ — บอกเซิร์ฟเวอร์ให้ส่งรูปบัตรตามข้อความสรุปใน Telegram
@@ -177,13 +183,17 @@ function ConsentContent() {
   // สมุดวัคซีนมีขั้นของตัวเอง (ขั้นที่ 2 ของลำดับขอข้อมูล) — เปิดมาจากลำดับนั้นก็ไม่ถามซ้ำที่หน้านี้
   // นอกลำดับ (การ์ดกฎแยก/ลิงก์ตรง) ถามเฉพาะน้องที่ยังไม่ได้แนบสมุดของรอบนี้
   const fromFlow = Boolean(flowProgress(params));
+  // นัดอาบน้ำขอสมุดวัคซีนครั้งเดียว — น้องที่มีรูปสมุดในบัญชีแล้ว (ส่งจากรอบก่อน) ไม่ถามซ้ำ (ร้านปิดได้ในตั้งค่า)
+  // เดิมดูแค่ "นัดนี้แนบหรือยัง" ลูกค้าอาบน้ำที่เคยส่งแล้วเลยเจอช่องแนบสมุดวัคซีนอีก
+  const vaccineOnFile = (name: string) =>
+    booking?.service === "groom" && groomVaccineOnce(config) && catsWithVaccine.includes(nameKey(name));
   const vaccineCats = (
     groupCats.length
       ? groupCats
       : booking
         ? [{ id: booking.id, catName: booking.catName, hasVaccine: Boolean(booking.vaccinePhotoUrl) }]
         : []
-  ).filter((c) => !c.hasVaccine);
+  ).filter((c) => !c.hasVaccine && !vaccineOnFile(c.catName));
   const askVaccine = !fromFlow && vaccineCats.length > 0;
   const { title: consentTitle, terms } = consentTextForLocale(config.messages, booking?.service, locale);
   const groomText = consentTextForLocale(config.messages, "groom", locale);
@@ -241,6 +251,8 @@ function ConsentContent() {
       .then((r) => r.json())
       .then((d) => {
         const url = d?.customer?.idCardUrl || "";
+        const cats: { name?: string; vaccineCount?: number }[] = d?.customer?.cats || [];
+        setCatsWithVaccine(cats.filter((c) => (c.vaccineCount || 0) > 0).map((c) => nameKey(c.name || "")));
         setIdCardUrl(url);
         setIdCardOnFile(Boolean(url));
       })
@@ -408,7 +420,8 @@ function ConsentContent() {
             </div>
           )}
 
-          {isGroom && <VaccinePoster className="mt-5" />}
+          {/* น้องทุกตัวมีสมุดวัคซีนแล้ว ไม่ต้องโชว์โปสเตอร์ขอวัคซีน — ลูกค้าเข้าใจผิดว่าต้องส่งอีก */}
+          {isGroom && vaccineCats.length > 0 && <VaccinePoster className="mt-5" />}
 
           <section className="mt-5">
             <SectionLabel>{L("Terms · ข้อตกลง", "Terms")}</SectionLabel>
