@@ -13,6 +13,8 @@ export type IntakeRules = {
   fleaInFlow?: boolean;
   /** น้องที่แจ้งยาเห็บหมัดมาแล้วภายในกี่วัน ไม่ขอซ้ำ (0 = ขอทุกครั้ง) — ไม่ตั้ง = 30 วัน */
   fleaFreshDays?: number;
+  /** นัดอาบน้ำขอสมุดวัคซีนครั้งเดียว — น้องมีรูปสมุดในบัญชีแล้วไม่ขออีก (การ์ด/หน้ากดยอมรับ) · ไม่ตั้ง = ครั้งเดียว · เข้าพักขอทุกรอบเสมอ */
+  groomVaccineOnce?: boolean;
 };
 
 /**
@@ -39,6 +41,11 @@ export const GROOM_EXTRA_CARDS = [
 export const DEFAULT_GROOM_CARDS = ["vaccine", "consent"];
 
 type WithRules = Pick<SiteConfig, "intakeRules"> | null | undefined;
+
+/** นัดอาบน้ำ: น้องที่มีสมุดวัคซีนในบัญชีแล้วไม่ต้องขอซ้ำ (ร้านปิดได้ที่ ตั้งค่า › เปิด/ปิดฟีเจอร์ › ขอสมุดวัคซีน) */
+export function groomVaccineOnce(cfg: WithRules): boolean {
+  return cfg?.intakeRules?.groomVaccineOnce !== false;
+}
 
 export function groomCardsOf(cfg: WithRules): string[] {
   return cfg?.intakeRules?.groomCards ?? DEFAULT_GROOM_CARDS;
